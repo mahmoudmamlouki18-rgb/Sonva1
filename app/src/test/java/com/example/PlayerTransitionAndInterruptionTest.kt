@@ -74,6 +74,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -186,6 +187,26 @@ class PlayerTransitionAndInterruptionTest {
     )
     UserPreferencesRepository.setInstanceForTesting(repo)
     return repo
+  }
+
+  private fun setupAndSyncVaultPin(
+    repo: UserPreferencesRepository,
+    libraryVm: SonvaLibraryViewModel,
+    pin: String = "123456",
+  ) {
+    // Wait for initial DataStore read & VideoLibraryController.init combine emission to settle on mainLooper
+    // before mutating the PIN, preventing a stale pre-setup (envelope=null) emission from resetting isUnlocked.
+    runBlocking { repo.hiddenVaultPinEnvelopeFlow.first() }
+    Shadows.shadowOf(app.mainLooper).idle()
+
+    runBlocking {
+      assertTrue(libraryVm.videoController.setupPin(pin))
+      repo.hiddenVaultPinEnvelopeFlow.first { it != null }
+    }
+    Shadows.shadowOf(app.mainLooper).idle()
+
+    assertTrue(libraryVm.videoController.vaultLockState.value.isPinConfigured)
+    assertTrue(libraryVm.videoController.vaultLockState.value.isUnlocked)
   }
 
   @Test
@@ -923,7 +944,7 @@ class PlayerTransitionAndInterruptionTest {
       android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
       android.Manifest.permission.READ_MEDIA_AUDIO,
     )
-    installTestRepo("hidden_vault_on_stop_test")
+    val repo = installTestRepo("hidden_vault_on_stop_test")
     runBlocking {
       VideoPlaybackEngine.hydrateAndAwaitForTesting(app)
     }
@@ -934,21 +955,7 @@ class PlayerTransitionAndInterruptionTest {
     val playerVm = ViewModelProvider(composeRule.activity)[SonvaPlayerViewModel::class.java]
     val auraVm = ViewModelProvider(composeRule.activity)[SonvaAuraViewModel::class.java]
 
-    runBlocking {
-      assertTrue(libraryVm.videoController.setupPin("123456"))
-    }
-    val authDeadline = System.currentTimeMillis() + 2_000L
-    while (System.currentTimeMillis() < authDeadline && !libraryVm.videoController.vaultLockState.value.isPinConfigured) {
-      Shadows.shadowOf(app.mainLooper).idle()
-      Thread.sleep(10L)
-    }
-    if (!libraryVm.videoController.vaultLockState.value.isUnlocked) {
-      runBlocking {
-        libraryVm.videoController.verifyPin("123456")
-      }
-      Shadows.shadowOf(app.mainLooper).idle()
-    }
-    assertTrue(libraryVm.videoController.vaultLockState.value.isUnlocked)
+    setupAndSyncVaultPin(repo, libraryVm)
     assertTrue(libraryVm.videoController.canPlayHiddenVideo(hiddenVideo))
 
     val lifecycleOwner = object : LifecycleOwner {
@@ -1030,7 +1037,7 @@ class PlayerTransitionAndInterruptionTest {
       android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
       android.Manifest.permission.READ_MEDIA_AUDIO,
     )
-    installTestRepo("hidden_vault_unconditional_on_stop_test")
+    val repo = installTestRepo("hidden_vault_unconditional_on_stop_test")
     runBlocking {
       VideoPlaybackEngine.hydrateAndAwaitForTesting(app)
     }
@@ -1041,21 +1048,7 @@ class PlayerTransitionAndInterruptionTest {
     val playerVm = ViewModelProvider(composeRule.activity)[SonvaPlayerViewModel::class.java]
     val auraVm = ViewModelProvider(composeRule.activity)[SonvaAuraViewModel::class.java]
 
-    runBlocking {
-      assertTrue(libraryVm.videoController.setupPin("123456"))
-    }
-    val authDeadline = System.currentTimeMillis() + 2_000L
-    while (System.currentTimeMillis() < authDeadline && !libraryVm.videoController.vaultLockState.value.isPinConfigured) {
-      Shadows.shadowOf(app.mainLooper).idle()
-      Thread.sleep(10L)
-    }
-    if (!libraryVm.videoController.vaultLockState.value.isUnlocked) {
-      runBlocking {
-        libraryVm.videoController.verifyPin("123456")
-      }
-      Shadows.shadowOf(app.mainLooper).idle()
-    }
-    assertTrue(libraryVm.videoController.vaultLockState.value.isUnlocked)
+    setupAndSyncVaultPin(repo, libraryVm)
 
     val lifecycleOwner = object : LifecycleOwner {
       val registry = LifecycleRegistry(this).apply {
@@ -1371,26 +1364,12 @@ class PlayerTransitionAndInterruptionTest {
       override fun deleteKey() {}
     }
 
-    installTestRepo("hidden_vault_exit_transition_test")
+    val repo = installTestRepo("hidden_vault_exit_transition_test")
     val libraryVm = ViewModelProvider(composeRule.activity)[SonvaLibraryViewModel::class.java]
     val playerVm = ViewModelProvider(composeRule.activity)[SonvaPlayerViewModel::class.java]
     val auraVm = ViewModelProvider(composeRule.activity)[SonvaAuraViewModel::class.java]
 
-    runBlocking {
-      assertTrue(libraryVm.videoController.setupPin("123456"))
-    }
-    val authDeadline = System.currentTimeMillis() + 2_000L
-    while (System.currentTimeMillis() < authDeadline && !libraryVm.videoController.vaultLockState.value.isPinConfigured) {
-      Shadows.shadowOf(app.mainLooper).idle()
-      Thread.sleep(10L)
-    }
-    if (!libraryVm.videoController.vaultLockState.value.isUnlocked) {
-      runBlocking {
-        libraryVm.videoController.verifyPin("123456")
-      }
-      Shadows.shadowOf(app.mainLooper).idle()
-    }
-    assertTrue(libraryVm.videoController.vaultLockState.value.isUnlocked)
+    setupAndSyncVaultPin(repo, libraryVm)
 
     composeRule.setContent {
       SonvaApp(

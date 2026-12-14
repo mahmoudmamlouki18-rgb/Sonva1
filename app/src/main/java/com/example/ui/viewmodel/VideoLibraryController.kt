@@ -248,6 +248,9 @@ class VideoLibraryController(
   @Volatile
   private var isNavigatingToHiddenPlayer = false
 
+  @Volatile
+  private var latestCommittedPinEnvelope: String? = null
+
   private val hashPipeline = VideoHashPipeline(
     hashCalculator = hashCalculator,
     onHashComputed = { uri, sha256 ->
@@ -1053,6 +1056,10 @@ class VideoLibraryController(
     biometricEnabled: Boolean,
     rawLockout: VaultLockoutRecord,
   ) {
+    val committedEnvelope = latestCommittedPinEnvelope
+    if (committedEnvelope != null && envelope != committedEnvelope) {
+      return
+    }
     val nowElapsed = elapsedMsProvider()
     val bootCount = bootCountProvider()
     val reanchored = HiddenVaultCrypto.reanchorLockoutOnRebootIfNeeded(rawLockout, nowElapsed, bootCount)
@@ -1108,8 +1115,10 @@ class VideoLibraryController(
     val record = HiddenVaultCrypto.createPinHashRecord(pin)
     val sealed = runCatching { HiddenVaultCrypto.sealPinRecord(record, sealer) }.getOrNull()
       ?: return false
-    prefs.saveHiddenVaultPinEnvelope(sealed)
     prefs.saveHiddenVaultLockout(VaultLockoutRecord())
+    prefs.saveHiddenVaultPinEnvelope(sealed)
+    latestCommittedPinEnvelope = sealed
+    lockoutTickerJob?.cancel()
     _vaultLockState.value = _vaultLockState.value.copy(
       isPinConfigured = true,
       failedAttempts = 0,
