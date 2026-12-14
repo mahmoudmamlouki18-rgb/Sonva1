@@ -170,7 +170,6 @@ fun SonvaApp(
 
   val playbackState by playerVm.playbackState.collectAsStateWithLifecycle()
   val visualizerFrame by playerVm.visualizerFrame.collectAsStateWithLifecycle()
-  val visualizerNeedsMic by playerVm.visualizerNeedsMic.collectAsStateWithLifecycle()
   val videoState by playerVm.videoState.collectAsStateWithLifecycle()
   val eqState by playerVm.equalizerState.collectAsStateWithLifecycle()
   val lyricsState by playerVm.lyricsState.collectAsStateWithLifecycle()

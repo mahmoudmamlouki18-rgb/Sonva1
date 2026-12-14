@@ -331,8 +331,10 @@ class PlaybackService : MediaLibraryService() {
       controller: MediaSession.ControllerInfo,
       mediaItems: List<MediaItem>,
     ): ListenableFuture<List<MediaItem>> {
-      val resolved = mediaItems.map { item ->
-        MediaEngineHolder.resolveLibraryMediaItem(item.mediaId) ?: item
+      val isOwnApp = controller.packageName == packageName
+      val resolved = mediaItems.mapNotNull { item ->
+        MediaEngineHolder.resolveLibraryMediaItem(item.mediaId)
+          ?: if (isOwnApp) item else null
       }
       return Futures.immediateFuture(resolved)
     }

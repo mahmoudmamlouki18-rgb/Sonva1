@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.annotation.VisibleForTesting
+import androidx.core.content.ContextCompat
 import com.example.data.model.AudioTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -273,6 +274,12 @@ internal object ExternalAudioResolver {
       val path = uri.path?.takeIf { it.isNotBlank() }
         ?: return@withContext ExternalAudioResolution.Error(ExternalAudioErrorReason.INVALID_URI)
       val file = File(path)
+      if (isInsideAppInternalSandbox(appCtx, file)) {
+        return@withContext ExternalAudioResolution.Error(
+          ExternalAudioErrorReason.PERMISSION_DENIED,
+          detail = "Private app storage URI blocked",
+        )
+      }
       displayName = file.name
       queryPath = path
       sizeBytes = runCatching { if (file.exists()) file.length() else 0L }.getOrDefault(0L)
@@ -542,6 +549,20 @@ internal object ExternalAudioResolver {
       libraryTracks.firstOrNull { it.path == normalizedPath }?.let { return it }
     }
     return null
+  }
+
+  private fun isInsideAppInternalSandbox(context: Context, candidate: File): Boolean {
+    val candidatePath = runCatching { candidate.canonicalFile.path }.getOrNull() ?: return true
+    val privateRoots = listOfNotNull(
+      ContextCompat.getDataDir(context),
+      context.filesDir,
+      context.cacheDir,
+      context.noBackupFilesDir,
+    )
+    return privateRoots.any { root ->
+      val rootPath = runCatching { root.canonicalFile.path }.getOrNull() ?: return@any false
+      candidatePath == rootPath || candidatePath.startsWith(rootPath + File.separator)
+    }
   }
 
   internal fun buildExternalTrackId(uri: Uri): String {

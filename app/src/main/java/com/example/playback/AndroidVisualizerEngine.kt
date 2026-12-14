@@ -1,6 +1,5 @@
 package com.example.playback
 
-import android.media.audiofx.Visualizer
 import com.example.data.model.CanvasPerformanceSnapshot
 import com.example.data.model.CanvasSettings
 import com.example.data.model.VisualizerFrame
@@ -22,13 +21,11 @@ import kotlin.math.sqrt
 /**
  * High-precision musical FFT + Waveform + Beat/Onset analyzer.
  *
- * Primary feed: direct Media3 [SonvaPcmTapProcessor] (1024-point Hann-windowed Radix-2 FFT,
+ * Driven directly by Media3 [SonvaPcmTapProcessor] (1024-point Hann-windowed Radix-2 FFT,
  * zero permissions, sub-10ms latency, immune to volume scaling or audio offload).
- * Fallback feed: `android.media.audiofx.Visualizer` when an external session is used without PCM tap.
  */
 class AndroidVisualizerEngine {
 
-  private var visualizer: Visualizer? = null
   private var attachedSessionId: Int = 0
   @Volatile private var active = false
   @Volatile var hasPcmPipeline: Boolean = false
@@ -121,7 +118,6 @@ class AndroidVisualizerEngine {
     active = enabled
     if (!enabled) {
       resetToZero()
-      runCatching { visualizer?.enabled = false }
     } else if (hasPcmPipeline) {
       // Direct PCM pipeline handles frames without needing RECORD_AUDIO
       _permissionRequired.value = false
@@ -137,86 +133,13 @@ class AndroidVisualizerEngine {
   fun attach(audioSessionId: Int) {
     attachedSessionId = audioSessionId
     if (!active || audioSessionId <= 0) return
-
-    if (hasPcmPipeline) {
-      _permissionRequired.value = false
-      return
-    }
-
-    releaseVisualizerOnly()
-    val created = runCatching {
-      Visualizer(audioSessionId).apply {
-        val range = Visualizer.getCaptureSizeRange()
-        captureSize = 1024.coerceIn(range[0], range[1])
-        setDataCaptureListener(
-          object : Visualizer.OnDataCaptureListener {
-            override fun onWaveFormDataCapture(
-              v: Visualizer?,
-              waveform: ByteArray?,
-              samplingRate: Int,
-            ) {
-              if (!active || waveform == null || waveform.isEmpty()) return
-              updateWaveform(waveform)
-            }
-
-            override fun onFftDataCapture(
-              v: Visualizer?,
-              fft: ByteArray?,
-              samplingRate: Int,
-            ) {
-              if (!active || fft == null || fft.size < 4) return
-              // Skip fallback updates if direct PCM tap just delivered a fresher frame
-              val now = System.currentTimeMillis()
-              if (now - lastPcmFrameMs < 200L) return
-              val minInterval = currentConfig.refreshRateMode.minIntervalMs
-              if (now - lastAudioFxEmitMs < minInterval) {
-                synchronized(stateLock) {
-                  framesSkippedThrottleCount++
-                  publishTelemetryLocked()
-                }
-                return
-              }
-              lastAudioFxEmitMs = now
-              _frame.value = processAudioData(
-                fft = fft,
-                waveform = null,
-                samplingRateMilliHz = samplingRate,
-                nowMs = now,
-              )
-            }
-          },
-          Visualizer.getMaxCaptureRate().coerceAtMost(20_000),
-          true,
-          true,
-        )
-        enabled = true
-      }
-    }
-
-    created.onSuccess {
-      visualizer = it
-      _permissionRequired.value = false
-    }.onFailure {
-      visualizer = null
-      if (!hasPcmPipeline) {
-        _permissionRequired.value = true
-      }
-    }
+    _permissionRequired.value = false
   }
 
   fun release() {
     active = false
     attachedSessionId = 0
-    releaseVisualizerOnly()
     resetToZero()
-  }
-
-  private fun releaseVisualizerOnly() {
-    runCatching {
-      visualizer?.enabled = false
-      visualizer?.release()
-    }
-    visualizer = null
   }
 
   fun resetToZero() {

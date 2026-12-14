@@ -3,13 +3,16 @@
     <external-path
         name="external_files"
         path="." />
-    <cache-path
-        name="cache_files"
-        path="." />
+    <external-files-path
+        name="external_app_clips"
+        path="Music/Sonva/Clips/" />
     <cache-path
         name="shared_apk"
         path="shared_apk/" />
+    <cache-path
+        name="shared_profiles"
+        path="shared_profiles/" />
     <files-path
-        name="internal_files"
-        path="." />
+        name="saved_clips"
+        path="sonva_clips/" />
 </paths>

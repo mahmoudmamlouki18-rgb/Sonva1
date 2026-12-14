@@ -1,11 +1,7 @@
 package com.example.ui.sonva
 
-import android.Manifest
 import android.app.Application
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,7 +44,6 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -84,12 +79,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -107,8 +99,6 @@ import com.example.playback.MediaEngineHolder
 import com.example.playback.pegel.ReverbRoom
 import com.example.playback.pegel.SoundState
 import com.example.ui.components.MiniPlayer
-import com.example.ui.components.findActivity
-import com.example.ui.components.openAppDetailsSettings
 import com.example.ui.i18n.stringsFor
 import com.example.ui.pegel.LocalPegelMetallicStyle
 import com.example.ui.pegel.LocalPegelStrings
@@ -151,7 +141,6 @@ fun SonvaAudioScreen(
   val soundUi by soundVm.ui.collectAsStateWithLifecycle()
   val playbackState by playerVm.playbackState.collectAsStateWithLifecycle()
   val visualizerFrame by playerVm.visualizerFrame.collectAsStateWithLifecycle()
-  val visualizerNeedsMic by playerVm.visualizerNeedsMic.collectAsStateWithLifecycle()
   val visualizerStyle by playerVm.visualizerStyle.collectAsStateWithLifecycle()
   val canvasSettings by playerVm.canvasSettings.collectAsStateWithLifecycle()
   val canvasTelemetry by playerVm.canvasTelemetry.collectAsStateWithLifecycle()
@@ -172,69 +161,10 @@ fun SonvaAudioScreen(
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
-  var micGranted by remember {
-    mutableStateOf(
-      ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-        PackageManager.PERMISSION_GRANTED,
-    )
-  }
-  var showMicSettingsDialog by remember { mutableStateOf(false) }
-
-  val micPermissionLauncher = rememberLauncherForActivityResult(
-    contract = ActivityResultContracts.RequestPermission(),
-  ) { granted ->
-    micGranted = granted
-    if (granted && isLifecycleStarted) {
-      playerVm.setVisualizerActive(true)
-    } else if (!granted) {
-      val act = context.findActivity()
-      val permanentlyDenied = act != null && !ActivityCompat.shouldShowRequestPermissionRationale(
-        act,
-        Manifest.permission.RECORD_AUDIO,
-      )
-      if (permanentlyDenied) {
-        showMicSettingsDialog = true
-      }
-    }
-  }
-
-  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-    val nowGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-      PackageManager.PERMISSION_GRANTED
-    if (nowGranted != micGranted) {
-      micGranted = nowGranted
-      if (nowGranted && isLifecycleStarted) {
-        playerVm.setVisualizerActive(true)
-      }
-    }
-  }
-
   DisposableEffect(playerVm) {
     onDispose {
       playerVm.setVisualizerActive(false)
     }
-  }
-
-  if (showMicSettingsDialog) {
-    val dialogStrings = stringsFor(language)
-    AlertDialog(
-      onDismissRequest = { showMicSettingsDialog = false },
-      title = { Text(dialogStrings.permissionNeededTitle) },
-      text = { Text(dialogStrings.openAppSettingsHint) },
-      confirmButton = {
-        TextButton(onClick = {
-          showMicSettingsDialog = false
-          context.openAppDetailsSettings(dialogStrings.actionUnavailableMsg)
-        }) {
-          Text(dialogStrings.openSettings)
-        }
-      },
-      dismissButton = {
-        TextButton(onClick = { showMicSettingsDialog = false }) {
-          Text(dialogStrings.cancel)
-        }
-      },
-    )
   }
 
   SonvaAudioScreenContent(
@@ -243,9 +173,9 @@ fun SonvaAudioScreen(
     soundUi = soundUi,
     playbackState = playbackState,
     visualizerFrame = visualizerFrame,
-    visualizerNeedsMic = visualizerNeedsMic,
+    visualizerNeedsMic = false,
     visualizerStyle = visualizerStyle,
-    micGranted = micGranted,
+    micGranted = true,
     profilesVm = profilesVm,
     onBack = onBack,
     onOpenFullPlayer = onOpenFullPlayer,
@@ -255,9 +185,7 @@ fun SonvaAudioScreen(
     onSelectVisualizerStyle = { style ->
       playerVm.setVisualizerStyle(style)
     },
-    onRequestMicPermission = {
-      micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-    },
+    onRequestMicPermission = {},
     onSetPegelEnabled = soundVm::setEnabled,
     onToggleEq = { checked ->
       if (checked && !soundUi.enabled) soundVm.setEnabled(true)
@@ -304,9 +232,9 @@ fun SonvaAudioScreenContent(
   soundUi: PegelSoundUi,
   playbackState: PlaybackSnapshot,
   visualizerFrame: VisualizerFrame,
-  visualizerNeedsMic: Boolean,
+  visualizerNeedsMic: Boolean = false,
   visualizerStyle: VisualizerStyle,
-  micGranted: Boolean,
+  micGranted: Boolean = true,
   profilesVm: PegelProfilesViewModel,
   onBack: () -> Unit,
   onOpenFullPlayer: () -> Unit,
@@ -314,7 +242,7 @@ fun SonvaAudioScreenContent(
   onMiniNext: () -> Unit,
   onMiniPrevious: () -> Unit,
   onSelectVisualizerStyle: (VisualizerStyle) -> Unit,
-  onRequestMicPermission: () -> Unit,
+  onRequestMicPermission: () -> Unit = {},
   onSetPegelEnabled: (Boolean) -> Unit,
   onToggleEq: (Boolean) -> Unit,
   onBandGainChange: (Int, Float) -> Unit,

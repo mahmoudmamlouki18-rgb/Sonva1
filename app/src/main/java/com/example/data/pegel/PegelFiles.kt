@@ -22,7 +22,8 @@ fun writeDocument(context: Context, uri: Uri, text: String): Boolean = runCatchi
 }.getOrDefault(false)
 
 fun shareProfileIntent(context: Context, name: String, text: String): Intent {
-  val file = File(context.cacheDir, shareFileName(name))
+  val dir = File(context.cacheDir, "shared_profiles").apply { mkdirs() }
+  val file = File(dir, shareFileName(name))
   file.writeText(text)
   val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
   return Intent(Intent.ACTION_SEND).apply {
