@@ -5,6 +5,8 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Looper
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -726,10 +728,11 @@ class AuraUnifiedIntegrationTest {
 
     composeRule.setContent {
       SonvaTheme(themeMode = SonvaThemeMode.DARK, language = AppLanguage.EN) {
+        val soundUi by soundVm.ui.collectAsState()
         SonvaAudioScreenContent(
           language = AppLanguage.EN,
           onSetLanguage = {},
-          soundUi = soundVm.ui.value,
+          soundUi = soundUi,
           playbackState = PlaybackSnapshot(),
           visualizerFrame = VisualizerFrame(),
           visualizerNeedsMic = false,

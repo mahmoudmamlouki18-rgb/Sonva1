@@ -131,7 +131,7 @@ object VideoPlaybackEngine {
   private var backgroundPlayEnabled = false
   private var audioBoostPercent = 0
   private var loudnessEnhancer: LoudnessEnhancer? = null
-  private var loudnessSessionId: Int = C.AUDIO_SESSION_ID_UNSET
+  private var loudnessSessionId: Int = unsetAudioSessionId()
   private var externalSubtitleConfigs: List<MediaItem.SubtitleConfiguration> = emptyList()
 
   private var cachedAudioTracks: List<VideoAudioTrackOption> = emptyList()
@@ -930,6 +930,7 @@ object VideoPlaybackEngine {
     emitState()
   }
 
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
   fun setAudioBoostPercent(extraPercent: Int) {
     val clamped = extraPercent.coerceIn(0, 100)
     audioBoostPercent = clamped
@@ -1412,6 +1413,10 @@ object VideoPlaybackEngine {
     }
   }
 
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+  private fun unsetAudioSessionId(): Int = C.AUDIO_SESSION_ID_UNSET
+
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
   private fun releaseLoudnessEnhancer() {
     runCatching { loudnessEnhancer?.release() }
     loudnessEnhancer = null

@@ -10,10 +10,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -21,49 +21,45 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.example.MainActivity
 import com.example.R
 import com.example.data.model.AppLanguage
-import com.example.data.model.QueueSource
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.ui.i18n.stringsFor
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicLong
 
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
   companion object {
     const val CHANNEL_ID = "media_playback_channel_v2"
     const val NOTIFICATION_ID = 1001
+    const val ROOT_MEDIA_ID = "sonva_root"
     const val ACTION_TOGGLE_FAVORITE = "app.sonva.session.TOGGLE_FAVORITE"
     const val ACTION_CYCLE_REPEAT = "app.sonva.session.CYCLE_REPEAT"
-    const val ACTION_PLAY_EXTERNAL_AUDIO = ExternalAudioPlaybackRouter.ACTION_PLAY_EXTERNAL_AUDIO
   }
 
   private lateinit var player: ExoPlayer
-  private var mediaSession: MediaSession? = null
+  private var mediaSession: MediaLibrarySession? = null
   private val handler = Handler(Looper.getMainLooper())
   private val serviceJob = SupervisorJob()
   private val serviceScope = CoroutineScope(serviceJob + Dispatchers.Main.immediate)
 
-  private val externalAudioSeq = AtomicLong(0L)
-  private var externalAudioJob: Job? = null
-  private var lastHandledExternalRequestId: Long = -1L
+  private var lastNotifiedBrowseIds: List<String>? = null
 
   @Volatile
   private var currentLanguage: AppLanguage = AppLanguage.AR
@@ -105,11 +101,10 @@ class PlaybackService : MediaSessionService() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    val session = MediaSession.Builder(this, player)
+    val session = MediaLibrarySession.Builder(this, player, SonvaAudioSessionCallback())
       .setId("sonva_audio_session")
       .setSessionActivity(openAppIntent)
       .setBitmapLoader(CacheBitmapLoader(SonvaMediaBitmapLoader(this)))
-      .setCallback(SonvaAudioSessionCallback())
       .setMediaButtonPreferences(buildMediaButtonPreferences())
       .build()
     mediaSession = session
@@ -140,40 +135,7 @@ class PlaybackService : MediaSessionService() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    val isExternalPlay = intent?.action == ACTION_PLAY_EXTERNAL_AUDIO
-    if (isExternalPlay) {
-      val requestId = intent.getLongExtra(ExternalAudioPlaybackRouter.EXTRA_EXTERNAL_REQUEST_ID, -1L)
-      val isDuplicateRequest = requestId > 0L && requestId == lastHandledExternalRequestId
-      if (!isDuplicateRequest) {
-        MediaEngineHolder.beginExternalOpen()
-      }
-      if (::player.isInitialized && player.mediaItemCount == 0) {
-        val promoted = tryStartForegroundStandby()
-        if (!promoted) {
-          if (!isDuplicateRequest) {
-            MediaEngineHolder.endExternalOpen()
-          }
-          stopSelf(startId)
-          return START_NOT_STICKY
-        }
-      } else if (!isPlaybackOngoing) {
-        val session = mediaSession
-        if (session != null) {
-          val updated = runCatching {
-            onUpdateNotification(session, true)
-            true
-          }.getOrDefault(false)
-          if (!updated) {
-            tryStartForegroundStandby()
-          }
-        } else {
-          tryStartForegroundStandby()
-        }
-      }
-      if (!isDuplicateRequest) {
-        handleExternalAudioServiceIntent(intent, startId, requestId)
-      }
-    } else if (::player.isInitialized && player.mediaItemCount == 0) {
+    if (::player.isInitialized && player.mediaItemCount == 0) {
       val promoted = tryStartForegroundStandby()
       if (!promoted) {
         stopSelf(startId)
@@ -183,87 +145,6 @@ class PlaybackService : MediaSessionService() {
     val result = super.onStartCommand(intent, flags, startId)
     refreshSessionNotification()
     return result
-  }
-
-  private fun handleExternalAudioServiceIntent(
-    intent: Intent,
-    startId: Int,
-    requestId: Long,
-  ) {
-    if (!ExternalAudioResolver.isExternalAudioIntent(intent)) {
-      MediaEngineHolder.endExternalOpen()
-      if (::player.isInitialized && player.mediaItemCount == 0 && MediaEngineHolder.currentQueueEntries.isEmpty()) {
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        hasPostedStandbyNotification = false
-        stopSelf(startId)
-      }
-      return
-    }
-    if (requestId > 0L) {
-      lastHandledExternalRequestId = requestId
-    }
-    val intentCopy = Intent(intent)
-    ExternalAudioResolver.preserveReadPermissionIfPersistable(this, intentCopy)
-    val seq = externalAudioSeq.incrementAndGet()
-    externalAudioJob?.cancel()
-    externalAudioJob = serviceScope.launch {
-      try {
-        when (val resolution = ExternalAudioResolver.resolve(applicationContext, intentCopy)) {
-          is ExternalAudioResolution.Success -> {
-            if (externalAudioSeq.get() != seq) return@launch
-            MediaEngineHolder.loadQueue(
-              tracks = listOf(resolution.track),
-              source = QueueSource.UNKNOWN,
-              startIndex = 0,
-              startPositionMs = 0L,
-              autoPlay = true,
-            )
-            refreshSessionNotification()
-          }
-          is ExternalAudioResolution.Error -> {
-            if (externalAudioSeq.get() != seq) return@launch
-            showExternalAudioErrorToast(resolution.reason)
-            if (::player.isInitialized &&
-              player.mediaItemCount == 0 &&
-              MediaEngineHolder.currentQueueEntries.isEmpty()
-            ) {
-              ServiceCompat.stopForeground(this@PlaybackService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-              hasPostedStandbyNotification = false
-              stopSelf(startId)
-            }
-          }
-        }
-      } catch (ce: CancellationException) {
-        throw ce
-      } catch (_: Throwable) {
-        if (externalAudioSeq.get() == seq) {
-          showExternalAudioErrorToast(ExternalAudioErrorReason.FILE_UNREADABLE)
-          if (::player.isInitialized &&
-            player.mediaItemCount == 0 &&
-            MediaEngineHolder.currentQueueEntries.isEmpty()
-          ) {
-            ServiceCompat.stopForeground(this@PlaybackService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            hasPostedStandbyNotification = false
-            stopSelf(startId)
-          }
-        }
-      } finally {
-        MediaEngineHolder.endExternalOpen()
-      }
-    }
-  }
-
-  private fun showExternalAudioErrorToast(reason: ExternalAudioErrorReason) {
-    val strings = stringsFor(currentLanguage)
-    val msg = when (reason) {
-      ExternalAudioErrorReason.UNSUPPORTED_FORMAT -> strings.externalAudioUnsupportedMsg
-      ExternalAudioErrorReason.PERMISSION_DENIED -> strings.externalAudioPermissionDeniedMsg
-      ExternalAudioErrorReason.INVALID_URI,
-      ExternalAudioErrorReason.FILE_UNREADABLE -> strings.externalAudioUnreadableMsg
-    }
-    runCatching {
-      Toast.makeText(applicationContext, msg, Toast.LENGTH_SHORT).show()
-    }
   }
 
   private fun tryStartForegroundStandby(): Boolean {
@@ -284,7 +165,7 @@ class PlaybackService : MediaSessionService() {
     }.getOrDefault(false)
   }
 
-  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
   override fun onTaskRemoved(rootIntent: Intent?) {
     MediaEngineHolder.persistPlaybackProgress()
@@ -326,6 +207,11 @@ class PlaybackService : MediaSessionService() {
     val postRefresh = Runnable {
       val session = mediaSession ?: return@Runnable
       session.setMediaButtonPreferences(buildMediaButtonPreferences())
+      val browseIds = MediaEngineHolder.currentQueueEntries.map { it.entryId }
+      if (browseIds != lastNotifiedBrowseIds) {
+        lastNotifiedBrowseIds = browseIds
+        session.notifyChildrenChanged(ROOT_MEDIA_ID, browseIds.size, null)
+      }
       if (::player.isInitialized && player.mediaItemCount > 0) {
         hasPostedStandbyNotification = false
         onUpdateNotification(session, player.playWhenReady)
@@ -364,13 +250,28 @@ class PlaybackService : MediaSessionService() {
     return ImmutableList.of(favButton, repeatButton)
   }
 
-  private inner class SonvaAudioSessionCallback : MediaSession.Callback {
+  private fun buildRootMediaItem(): MediaItem {
+    return MediaItem.Builder()
+      .setMediaId(ROOT_MEDIA_ID)
+      .setMediaMetadata(
+        MediaMetadata.Builder()
+          .setTitle(getString(R.string.app_name))
+          .setIsBrowsable(true)
+          .setIsPlayable(false)
+          .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+          .build()
+      )
+      .build()
+  }
+
+  private inner class SonvaAudioSessionCallback : MediaLibrarySession.Callback {
 
     override fun onConnect(
       session: MediaSession,
       controller: MediaSession.ControllerInfo,
     ): MediaSession.ConnectionResult {
-      val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+      val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+        .buildUpon()
         .add(SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
         .add(SessionCommand(ACTION_CYCLE_REPEAT, Bundle.EMPTY))
         .build()
@@ -378,6 +279,62 @@ class PlaybackService : MediaSessionService() {
         .setAvailableSessionCommands(sessionCommands)
         .setMediaButtonPreferences(buildMediaButtonPreferences())
         .build()
+    }
+
+    override fun onGetLibraryRoot(
+      session: MediaLibrarySession,
+      browser: MediaSession.ControllerInfo,
+      params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<MediaItem>> {
+      return Futures.immediateFuture(LibraryResult.ofItem(buildRootMediaItem(), params))
+    }
+
+    override fun onGetItem(
+      session: MediaLibrarySession,
+      browser: MediaSession.ControllerInfo,
+      mediaId: String,
+    ): ListenableFuture<LibraryResult<MediaItem>> {
+      if (mediaId == ROOT_MEDIA_ID) {
+        return Futures.immediateFuture(LibraryResult.ofItem(buildRootMediaItem(), null))
+      }
+      val resolved = MediaEngineHolder.resolveLibraryMediaItem(mediaId)
+      if (resolved != null) {
+        return Futures.immediateFuture(LibraryResult.ofItem(resolved, null))
+      }
+      return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+    }
+
+    override fun onGetChildren(
+      session: MediaLibrarySession,
+      browser: MediaSession.ControllerInfo,
+      parentId: String,
+      page: Int,
+      pageSize: Int,
+      params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+      if (parentId != ROOT_MEDIA_ID) {
+        return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+      }
+      val allItems = MediaEngineHolder.buildLibraryBrowseItems()
+      val paged = if (page >= 0 && pageSize > 0) {
+        val from = (page.toLong() * pageSize.toLong()).coerceAtMost(allItems.size.toLong()).toInt()
+        val to = (from.toLong() + pageSize.toLong()).coerceAtMost(allItems.size.toLong()).toInt()
+        ImmutableList.copyOf(allItems.subList(from, to))
+      } else {
+        ImmutableList.copyOf(allItems)
+      }
+      return Futures.immediateFuture(LibraryResult.ofItemList(paged, params))
+    }
+
+    override fun onAddMediaItems(
+      mediaSession: MediaSession,
+      controller: MediaSession.ControllerInfo,
+      mediaItems: List<MediaItem>,
+    ): ListenableFuture<List<MediaItem>> {
+      val resolved = mediaItems.map { item ->
+        MediaEngineHolder.resolveLibraryMediaItem(item.mediaId) ?: item
+      }
+      return Futures.immediateFuture(resolved)
     }
 
     override fun onCustomCommand(

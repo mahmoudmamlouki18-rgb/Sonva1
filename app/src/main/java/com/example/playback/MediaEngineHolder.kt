@@ -81,6 +81,7 @@ data class PlaybackErrorEvent(
  * Central audio engine coordinator holding the Media3 ExoPlayer, MediaSession, Equalizer,
  * BassBoost, Virtualizer, Visualizer FFT engine, and reactive playback state.
  */
+@OptIn(UnstableApi::class)
 object MediaEngineHolder {
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -102,18 +103,14 @@ object MediaEngineHolder {
   val pegelCoordinator = PegelAudioCoordinator(externalReverbManaged = true)
   val pegelStatus: StateFlow<PegelRuntimeStatus> = pegelCoordinator.status
 
-  @OptIn(UnstableApi::class)
   val dspAudioProcessor = SonvaDspAudioProcessor()
 
-  @OptIn(UnstableApi::class)
   val pcmTapProcessor = SonvaPcmTapProcessor { samples, sampleRateHz ->
     visualizerEngine.onPcmSamples(samples, sampleRateHz)
   }
 
-  @OptIn(UnstableApi::class)
   val reverbProcessor = SonvaReverbAudioProcessor()
 
-  @OptIn(UnstableApi::class)
   val masterVolumeProcessor = SonvaMasterVolumeAudioProcessor()
 
   private val preEqCutoffsHz = floatArrayOf(
@@ -1492,22 +1489,38 @@ object MediaEngineHolder {
       trackId = track.id,
       albumArtUri = track.albumArtUri,
     )
+    val metadataBuilder = MediaMetadata.Builder()
+      .setTitle(track.displayTitle)
+      .setDisplayTitle(track.displayTitle)
+      .setArtist(track.displayArtist)
+      .setSubtitle(track.displayArtist)
+      .setAlbumTitle(track.album.takeIf { it.isNotBlank() })
+      .setArtworkUri(artworkUri)
+      .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+      .setIsBrowsable(false)
+      .setIsPlayable(true)
+    if (track.durationMs > 0L) {
+      metadataBuilder.setDurationMs(track.durationMs)
+    }
     return MediaItem.Builder()
       .setMediaId(entry.entryId)
       .setUri(uri)
-      .setMediaMetadata(
-        MediaMetadata.Builder()
-          .setTitle(track.displayTitle)
-          .setDisplayTitle(track.displayTitle)
-          .setArtist(track.displayArtist)
-          .setSubtitle(track.displayArtist)
-          .setAlbumTitle(track.album.takeIf { it.isNotBlank() })
-          .setArtworkUri(artworkUri)
-          .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-          .build()
-      )
+      .setMediaMetadata(metadataBuilder.build())
       .build()
   }
+
+  @OptIn(UnstableApi::class)
+  internal fun resolveLibraryMediaItem(mediaId: String): MediaItem? {
+    if (mediaId.isBlank()) return null
+    val entry = queueEntries.firstOrNull {
+      it.entryId == mediaId || it.track.id == mediaId
+    } ?: return null
+    return buildMediaItem(entry)
+  }
+
+  @OptIn(UnstableApi::class)
+  internal fun buildLibraryBrowseItems(): List<MediaItem> =
+    queueEntries.map { buildMediaItem(it) }
 
   fun loadQueue(
     tracks: List<AudioTrack>,

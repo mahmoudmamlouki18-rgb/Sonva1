@@ -89,8 +89,7 @@ internal object ExternalAudioResolver {
   internal var metadataProbeForTesting: ((Context, Uri, String?) -> ExternalAudioProbeMetadata?)? = null
 
   fun isExternalAudioIntent(intent: Intent?): Boolean {
-    val action = intent?.action ?: return false
-    if (action != Intent.ACTION_VIEW && action != ExternalAudioPlaybackRouter.ACTION_PLAY_EXTERNAL_AUDIO) {
+    if (intent?.action != Intent.ACTION_VIEW) {
       return false
     }
     return extractUri(intent) != null
@@ -180,8 +179,7 @@ internal object ExternalAudioResolver {
     intent: Intent,
     libraryTracks: List<AudioTrack> = emptyList(),
   ): ExternalAudioResolution = withContext(Dispatchers.IO) {
-    val action = intent.action
-    if (action != Intent.ACTION_VIEW && action != ExternalAudioPlaybackRouter.ACTION_PLAY_EXTERNAL_AUDIO) {
+    if (intent.action != Intent.ACTION_VIEW) {
       return@withContext ExternalAudioResolution.Error(ExternalAudioErrorReason.INVALID_URI)
     }
     val uri = extractUri(intent)

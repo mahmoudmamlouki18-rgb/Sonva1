@@ -439,15 +439,6 @@ data class SonvaStrings(
   val externalAudioPermissionDeniedMsg: String get() = pro.externalAudioPermissionDeniedMsg
   val externalAudioUnreadableMsg: String get() = pro.externalAudioUnreadableMsg
   val externalAudioPlaybackFailedMsg: String get() = pro.externalAudioPlaybackFailedMsg
-  val externalAudioPickerTitle: String get() = pro.externalAudioPickerTitle
-  val externalAudioPickerSubtitle: String get() = pro.externalAudioPickerSubtitle
-  val externalAudioOptionSonvaPlayer: String get() = pro.externalAudioOptionSonvaPlayer
-  val externalAudioOptionSonvaPlayerDesc: String get() = pro.externalAudioOptionSonvaPlayerDesc
-  val externalAudioOptionBackground: String get() = pro.externalAudioOptionBackground
-  val externalAudioOptionBackgroundDesc: String get() = pro.externalAudioOptionBackgroundDesc
-  val externalAudioRememberChoice: String get() = pro.externalAudioRememberChoice
-  val externalAudioSettingsTitle: String get() = pro.externalAudioSettingsTitle
-  val externalAudioModeAlwaysAsk: String get() = pro.externalAudioModeAlwaysAsk
 }
 
 @Immutable
@@ -649,15 +640,6 @@ data class SonvaProStrings(
   val externalAudioPermissionDeniedMsg: String,
   val externalAudioUnreadableMsg: String,
   val externalAudioPlaybackFailedMsg: String,
-  val externalAudioPickerTitle: String,
-  val externalAudioPickerSubtitle: String,
-  val externalAudioOptionSonvaPlayer: String,
-  val externalAudioOptionSonvaPlayerDesc: String,
-  val externalAudioOptionBackground: String,
-  val externalAudioOptionBackgroundDesc: String,
-  val externalAudioRememberChoice: String,
-  val externalAudioSettingsTitle: String,
-  val externalAudioModeAlwaysAsk: String,
 )
 
 val ArabicSonvaStrings = SonvaStrings(
@@ -1092,15 +1074,6 @@ val ArabicSonvaStrings = SonvaStrings(
     externalAudioPermissionDeniedMsg = "تعذّر الوصول إلى الملف الصوتي: لا توجد صلاحية قراءة",
     externalAudioUnreadableMsg = "تعذّر فتح الملف الصوتي أو أن الملف تالف",
     externalAudioPlaybackFailedMsg = "تعذّر تشغيل هذا الملف الصوتي",
-    externalAudioPickerTitle = "تشغيل الملف الصوتي",
-    externalAudioPickerSubtitle = "اختر طريقة التشغيل المناسبة لهذا المقطع",
-    externalAudioOptionSonvaPlayer = "SONVA Player",
-    externalAudioOptionSonvaPlayerDesc = "فتح واجهة المشغّل الكاملة داخل سونفا",
-    externalAudioOptionBackground = "Background Playback",
-    externalAudioOptionBackgroundDesc = "تشغيل مباشر في الخلفية دون فتح التطبيق",
-    externalAudioRememberChoice = "تذكّر اختياري",
-    externalAudioSettingsTitle = "فتح الملفات الصوتية الخارجية",
-    externalAudioModeAlwaysAsk = "اسأل في كل مرة",
   ),
 )
 
@@ -1536,15 +1509,6 @@ val EnglishSonvaStrings = SonvaStrings(
     externalAudioPermissionDeniedMsg = "Unable to open audio file: read permission denied",
     externalAudioUnreadableMsg = "Could not read the audio file or the file is missing",
     externalAudioPlaybackFailedMsg = "Unable to play this audio file",
-    externalAudioPickerTitle = "Play Audio File",
-    externalAudioPickerSubtitle = "Choose how to play this audio file",
-    externalAudioOptionSonvaPlayer = "SONVA Player",
-    externalAudioOptionSonvaPlayerDesc = "Open the full player inside SONVA",
-    externalAudioOptionBackground = "Background Playback",
-    externalAudioOptionBackgroundDesc = "Play directly in background without opening the app",
-    externalAudioRememberChoice = "Remember my choice",
-    externalAudioSettingsTitle = "External audio playback",
-    externalAudioModeAlwaysAsk = "Always ask",
   ),
 )
 
@@ -1981,15 +1945,6 @@ val FrenchSonvaStrings = SonvaStrings(
     externalAudioPermissionDeniedMsg = "Impossible d'ouvrir le fichier audio : autorisation refusée",
     externalAudioUnreadableMsg = "Impossible de lire le fichier audio ou fichier introuvable",
     externalAudioPlaybackFailedMsg = "Impossible de lire ce fichier audio",
-    externalAudioPickerTitle = "Lire le fichier audio",
-    externalAudioPickerSubtitle = "Choisissez comment lire ce fichier audio",
-    externalAudioOptionSonvaPlayer = "SONVA Player",
-    externalAudioOptionSonvaPlayerDesc = "Ouvrir le lecteur complet dans SONVA",
-    externalAudioOptionBackground = "Background Playback",
-    externalAudioOptionBackgroundDesc = "Lire directement en arrière-plan sans ouvrir l'application",
-    externalAudioRememberChoice = "Mémoriser mon choix",
-    externalAudioSettingsTitle = "Lecture audio externe",
-    externalAudioModeAlwaysAsk = "Toujours demander",
   ),
 )
 

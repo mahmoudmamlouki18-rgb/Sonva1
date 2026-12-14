@@ -18,7 +18,6 @@ import com.example.ui.viewmodel.SonvaLibraryViewModel
 import com.example.ui.viewmodel.SonvaPlayerViewModel
 
 class MainActivity : ComponentActivity() {
-  private var lastHandledExternalRequestId: Long = -1L
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -49,14 +48,6 @@ class MainActivity : ComponentActivity() {
     val safeIntent = intent ?: return
     if (!ExternalAudioResolver.isExternalAudioIntent(safeIntent)) return
     if (safeIntent.getBooleanExtra(EXTRA_CONSUMED_EXTERNAL_AUDIO, false)) return
-    val requestId = safeIntent.getLongExtra(
-      com.example.playback.ExternalAudioPlaybackRouter.EXTRA_EXTERNAL_REQUEST_ID,
-      -1L,
-    )
-    if (requestId > 0L && requestId == lastHandledExternalRequestId) return
-    if (requestId > 0L) {
-      lastHandledExternalRequestId = requestId
-    }
     safeIntent.putExtra(EXTRA_CONSUMED_EXTERNAL_AUDIO, true)
     ExternalAudioResolver.preserveReadPermissionIfPersistable(this, safeIntent)
     val provider = ViewModelProvider(this)

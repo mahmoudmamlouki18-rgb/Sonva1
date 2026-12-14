@@ -5,7 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
-import java.time.LocalDate
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val INVALID_FILE_CHARS = Regex("""[\\/:*?"<>|]""")
 
@@ -35,4 +37,7 @@ fun shareFileName(name: String): String {
   return "$clean.sonva.json"
 }
 
-fun backupFileName(date: LocalDate = LocalDate.now()): String = "sonva-audio-backup-$date.json"
+fun backupFileName(nowMillis: Long = System.currentTimeMillis()): String {
+  val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMillis))
+  return "sonva-audio-backup-$date.json"
+}

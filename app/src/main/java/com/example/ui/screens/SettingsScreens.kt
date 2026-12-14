@@ -32,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bedtime
@@ -107,7 +106,6 @@ import com.example.data.model.CacheStorageStats
 import com.example.data.model.HiddenVaultLockState
 import com.example.data.model.PlaybackBehaviorSettings
 import com.example.data.model.SonvaThemeMode
-import com.example.playback.ExternalAudioPlaybackMode
 import com.example.security.HiddenVaultCrypto
 import com.example.ui.components.AccentSwatchRow
 import com.example.ui.components.GlassAppBar
@@ -156,8 +154,6 @@ fun SettingsScreen(
   onExportBackupJson: (suspend () -> String)? = null,
   onImportBackupJson: (suspend (String) -> Boolean)? = null,
   onOpenAura: (() -> Unit)? = null,
-  externalAudioPlaybackMode: ExternalAudioPlaybackMode = ExternalAudioPlaybackMode.ALWAYS_ASK,
-  onSetExternalAudioPlaybackMode: (ExternalAudioPlaybackMode) -> Unit = {},
 ) {
   val strings = LocalSonvaStrings.current
   val glass = LocalSonvaGlass.current
@@ -870,53 +866,6 @@ fun SettingsScreen(
                 onUpdatePlaybackBehavior(playbackBehavior.copy(videoAutoRotateFullscreen = checked))
               },
             )
-
-            HorizontalDivider(color = palette.border.copy(alpha = 0.55f))
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Audiotrack, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(12.dp))
-                Text(
-                  text = strings.externalAudioSettingsTitle,
-                  style = MaterialTheme.typography.titleSmall,
-                  fontWeight = FontWeight.SemiBold,
-                  color = palette.textPrimary,
-                )
-              }
-              PegelWrapRow(horizontalSpacing = 8.dp, verticalSpacing = 6.dp) {
-                listOf(
-                  Triple(
-                    ExternalAudioPlaybackMode.ALWAYS_ASK,
-                    strings.externalAudioModeAlwaysAsk,
-                    "settings_external_audio_always_ask",
-                  ),
-                  Triple(
-                    ExternalAudioPlaybackMode.SONVA_PLAYER,
-                    strings.externalAudioOptionSonvaPlayer,
-                    "settings_external_audio_sonva_player",
-                  ),
-                  Triple(
-                    ExternalAudioPlaybackMode.BACKGROUND_PLAYBACK,
-                    strings.externalAudioOptionBackground,
-                    "settings_external_audio_background_playback",
-                  ),
-                ).forEach { (mode, label, tag) ->
-                  FilterChip(
-                    selected = externalAudioPlaybackMode == mode,
-                    onClick = { onSetExternalAudioPlaybackMode(mode) },
-                    label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                    colors = FilterChipDefaults.filterChipColors(
-                      selectedContainerColor = accent.copy(alpha = 0.22f),
-                      selectedLabelColor = palette.textPrimary,
-                      containerColor = palette.innerPillFill,
-                      labelColor = palette.textSecondary,
-                    ),
-                    modifier = Modifier.testTag(tag),
-                  )
-                }
-              }
-            }
           }
         }
 

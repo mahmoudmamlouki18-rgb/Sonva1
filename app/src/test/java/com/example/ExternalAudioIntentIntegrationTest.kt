@@ -12,13 +12,9 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -32,9 +28,6 @@ import com.example.data.model.QueueSource
 import com.example.data.preferences.LegacyFlutterPrefsMigrator
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.playback.ExternalAudioErrorReason
-import com.example.playback.ExternalAudioPlaybackMode
-import com.example.playback.ExternalAudioPlaybackPrefs
-import com.example.playback.ExternalAudioPlaybackRouter
 import com.example.playback.ExternalAudioProbeMetadata
 import com.example.playback.ExternalAudioResolution
 import com.example.playback.ExternalAudioResolver
@@ -50,7 +43,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -85,7 +77,6 @@ class ExternalAudioIntentIntegrationTest {
       WorkManager.initialize(app, WorkConfiguration.Builder().build())
     }
     MediaEngineHolder.resetForTesting()
-    ExternalAudioPlaybackPrefs.resetForTesting(app)
     ExternalAudioResolver.metadataProbeForTesting = null
     FakeExternalFilesProvider.reset()
     UserPreferencesRepository.setInstanceForTesting(null)
@@ -109,7 +100,6 @@ class ExternalAudioIntentIntegrationTest {
     ExternalAudioResolver.metadataProbeForTesting = null
     FakeExternalFilesProvider.reset()
     MediaEngineHolder.resetForTesting()
-    ExternalAudioPlaybackPrefs.resetForTesting(app)
     UserPreferencesRepository.setInstanceForTesting(null)
     Shadows.shadowOf(app.mainLooper).idle()
     val job = storeJob
@@ -187,7 +177,7 @@ class ExternalAudioIntentIntegrationTest {
   }
 
   @Test
-  fun `manifest_intent_filter_routes_external_audio_to_ExternalAudioActivity_not_MainActivity`() {
+  fun `manifest_intent_filter_routes_external_audio_directly_to_MainActivity`() {
     val contentUri = Uri.parse("content://com.android.externalstorage.documents/document/track.mp3")
     val telegramContentUri = Uri.parse("content://org.telegram.messenger.provider/media/voice.ogg")
     val fileUri = Uri.parse("file:///storage/emulated/0/Music/song.flac")
@@ -212,20 +202,16 @@ class ExternalAudioIntentIntegrationTest {
 
     supportedAudioMimes.forEach { mime ->
       assertTrue(
-        "Expected ExternalAudioActivity to match content:// for $mime",
-        resolvesImplicitViewTo(ExternalAudioActivity::class.java.name, contentUri, mime),
-      )
-      assertTrue(
-        "Expected ExternalAudioActivity to match Telegram URI for $mime",
-        resolvesImplicitViewTo(ExternalAudioActivity::class.java.name, telegramContentUri, mime),
-      )
-      assertTrue(
-        "Expected ExternalAudioActivity to match file:// for $mime",
-        resolvesImplicitViewTo(ExternalAudioActivity::class.java.name, fileUri, mime),
-      )
-      assertFalse(
-        "Expected MainActivity NOT to match implicit ACTION_VIEW for $mime",
+        "Expected MainActivity to match content:// for $mime",
         resolvesImplicitViewTo(MainActivity::class.java.name, contentUri, mime),
+      )
+      assertTrue(
+        "Expected MainActivity to match Telegram URI for $mime",
+        resolvesImplicitViewTo(MainActivity::class.java.name, telegramContentUri, mime),
+      )
+      assertTrue(
+        "Expected MainActivity to match file:// for $mime",
+        resolvesImplicitViewTo(MainActivity::class.java.name, fileUri, mime),
       )
     }
 
@@ -238,8 +224,8 @@ class ExternalAudioIntentIntegrationTest {
     )
     unsupportedMimes.forEach { mime ->
       assertFalse(
-        "Did not expect ExternalAudioActivity to match $mime",
-        resolvesImplicitViewTo(ExternalAudioActivity::class.java.name, contentUri, mime),
+        "Did not expect MainActivity to match $mime",
+        resolvesImplicitViewTo(MainActivity::class.java.name, contentUri, mime),
       )
     }
   }
@@ -394,17 +380,16 @@ class ExternalAudioIntentIntegrationTest {
   }
 
   @Test
-  fun `saved_background_playback_when_app_closed_starts_PlaybackService_directly_without_MainActivity_and_exposes_MediaSession`() {
-    createCompletedUserRepo(fileName = "bg_closed.preferences_pb", language = AppLanguage.EN)
-    ExternalAudioPlaybackPrefs.setMode(app, ExternalAudioPlaybackMode.BACKGROUND_PLAYBACK)
+  fun `opening_external_audio_launches_full_sonva_player_without_chooser_and_continues_in_background`() {
+    createCompletedUserRepo(fileName = "direct_player.preferences_pb", language = AppLanguage.EN)
 
-    val mp3File = File(tempFolder.root, "fm_background.mp3").apply {
+    val mp3File = File(tempFolder.root, "direct_fm.mp3").apply {
       writeBytes(byteArrayOf(0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00))
     }
-    val fmUri = Uri.parse("content://${FakeExternalFilesProvider.AUTHORITY}/filemanager/fm_background.mp3")
+    val fmUri = Uri.parse("content://${FakeExternalFilesProvider.AUTHORITY}/filemanager/direct_fm.mp3")
     FakeExternalFilesProvider.entries[fmUri] = FakeExternalFilesProvider.Entry(
       file = mp3File,
-      displayName = "fm_background.mp3",
+      displayName = "direct_fm.mp3",
       mimeType = "audio/mpeg",
     )
     ExternalAudioResolver.metadataProbeForTesting = { _, uri, _ ->
@@ -422,313 +407,70 @@ class ExternalAudioIntentIntegrationTest {
 
     val shadowApp = Shadows.shadowOf(app)
     shadowApp.clearStartedServices()
-    shadowApp.clearNextStartedActivities()
+    composeRule.mainClock.autoAdvance = false
 
-    val openIntent = Intent(Intent.ACTION_VIEW).apply {
+    val openIntent = Intent(app, MainActivity::class.java).apply {
+      action = Intent.ACTION_VIEW
       setDataAndType(fmUri, "audio/mpeg")
       clipData = ClipData.newRawUri("fm_audio", fmUri)
       addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    val entryController = Robolectric.buildActivity(ExternalAudioActivity::class.java, openIntent).setup()
-    assertTrue("ExternalAudioActivity must finish immediately in saved Background mode", entryController.get().isFinishing)
+    val mainController = Robolectric.buildActivity(MainActivity::class.java, openIntent).setup()
 
-    // Critical requirement: MainActivity MUST NEVER be started in saved Background Playback mode
-    assertNull("MainActivity must NOT be launched", shadowApp.nextStartedActivity)
-
-    val serviceIntent = shadowApp.nextStartedService
-    assertNotNull("PlaybackService must be started directly", serviceIntent)
-    assertEquals(PlaybackService::class.java.name, serviceIntent!!.component?.className)
-    assertEquals(ExternalAudioPlaybackRouter.ACTION_PLAY_EXTERNAL_AUDIO, serviceIntent.action)
-    assertEquals(fmUri, serviceIntent.data)
-    assertTrue((serviceIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
-    assertNotNull("clipData must carry read grant alongside data", serviceIntent.clipData)
-
-    // Destroy the entry Activity before PlaybackService handles the intent to verify playback survival
-    entryController.pause().stop().destroy()
-    assertTrue(entryController.get().isDestroyed)
-
-    val serviceController = Robolectric.buildService(PlaybackService::class.java, serviceIntent)
-      .create()
-      .startCommand(0, 1)
-
-    awaitCondition(advanceCompose = false) {
+    awaitCondition {
       MediaEngineHolder.playbackState.value.currentTrack?.uri == fmUri.toString() &&
         MediaEngineHolder.player?.playWhenReady == true
     }
 
-    val service = serviceController.get()
-    val session = service.getSessions().firstOrNull()
-    assertNotNull("Existing PlaybackService MediaSession must stay active", session)
-    val sessionPlayer = session!!.player
-    val activeItem = sessionPlayer.currentMediaItem
-    assertNotNull(activeItem)
-    assertEquals("Silent Horizon", activeItem!!.mediaMetadata.title?.toString())
-    assertEquals("Aura Artist", activeItem.mediaMetadata.artist?.toString())
-    assertEquals("Midnight EP", activeItem.mediaMetadata.albumTitle?.toString())
-    assertEquals(MediaMetadata.MEDIA_TYPE_MUSIC, activeItem.mediaMetadata.mediaType)
-    assertNotNull("Artwork URI should be exposed on MediaSession item", activeItem.mediaMetadata.artworkUri)
-    assertTrue(sessionPlayer.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
-    assertEquals(2, session.mediaButtonPreferences.size)
+    // Chooser dialog must NEVER appear
+    assertTrue(composeRule.onAllNodesWithTag("external_audio_picker_dialog").fetchSemanticsNodes().isEmpty())
+    assertTrue(composeRule.onAllNodesWithTag("external_audio_remember_checkbox").fetchSemanticsNodes().isEmpty())
 
-    // Controls work through MediaSession player even with UI completely closed
-    sessionPlayer.pause()
-    Shadows.shadowOf(app.mainLooper).idle()
-    assertFalse(sessionPlayer.playWhenReady)
-    sessionPlayer.play()
-    Shadows.shadowOf(app.mainLooper).idle()
-    assertTrue(sessionPlayer.playWhenReady)
-
-    serviceController.destroy()
-  }
-
-  @Test
-  fun `saved_background_playback_when_app_already_open_keeps_user_out_of_MainActivity_and_deduplicates_requests`() {
-    createCompletedUserRepo(fileName = "bg_warm.preferences_pb", language = AppLanguage.AR)
-    ExternalAudioPlaybackPrefs.setMode(app, ExternalAudioPlaybackMode.BACKGROUND_PLAYBACK)
-
-    // Simulate SONVA already running in background with a previous track
-    val existingTrack = AudioTrack(
-      id = "existing-lib-1",
-      uri = "content://media/external/audio/media/501",
-      title = "Previous Song",
-      artist = "Artist One",
-      album = "Album One",
-      durationMs = 150_000L,
-    )
-    MediaEngineHolder.prepareForAppLaunch(app, skipSessionRestore = true)
-    MediaEngineHolder.loadQueue(listOf(existingTrack), QueueSource.ALL_SONGS, 0, autoPlay = false)
-    val mainController = Robolectric.buildActivity(MainActivity::class.java).setup().pause().stop()
-
-    val telegramFile = File(tempFolder.root, "tg_voice_bg.ogg").apply {
-      writeBytes(byteArrayOf(0x4F, 0x67, 0x67, 0x53, 0x00, 0x02))
-    }
-    val telegramUri = Uri.parse("content://${FakeExternalFilesProvider.AUTHORITY}/telegram/tg_voice_bg.ogg")
-    FakeExternalFilesProvider.entries[telegramUri] = FakeExternalFilesProvider.Entry(
-      file = telegramFile,
-      displayName = "tg_voice_bg.ogg",
-      mimeType = "application/octet-stream",
-    )
-    ExternalAudioResolver.metadataProbeForTesting = { _, uri, _ ->
-      if (uri == telegramUri) {
-        ExternalAudioProbeMetadata(
-          title = "Telegram Audio Note",
-          artist = "Channel",
-          album = "Telegram",
-          durationMs = 75_000L,
-          hasAudio = true,
-        )
-      } else null
-    }
-
-    val shadowApp = Shadows.shadowOf(app)
-    shadowApp.clearStartedServices()
-    shadowApp.clearNextStartedActivities()
-
-    val tgOpenIntent = Intent(Intent.ACTION_VIEW).apply {
-      setDataAndType(telegramUri, "application/octet-stream")
-      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    val entryController = Robolectric.buildActivity(ExternalAudioActivity::class.java, tgOpenIntent).setup()
-    assertTrue(entryController.get().isFinishing)
-    assertNull("MainActivity must NOT be started when app is open in background", shadowApp.nextStartedActivity)
-
-    val serviceIntent = shadowApp.nextStartedService
-    assertNotNull(serviceIntent)
-    assertEquals(PlaybackService::class.java.name, serviceIntent!!.component?.className)
-    assertEquals(ExternalAudioPlaybackRouter.ACTION_PLAY_EXTERNAL_AUDIO, serviceIntent.action)
-    val requestId = serviceIntent.getLongExtra(ExternalAudioPlaybackRouter.EXTRA_EXTERNAL_REQUEST_ID, -1L)
-    assertTrue(requestId > 0L)
-
-    val serviceController = Robolectric.buildService(PlaybackService::class.java, serviceIntent)
-      .create()
-      .startCommand(0, 1)
-
-    awaitCondition(advanceCompose = false) {
-      MediaEngineHolder.playbackState.value.currentTrack?.uri == telegramUri.toString() &&
-        MediaEngineHolder.player?.playWhenReady == true
-    }
-    assertEquals("Telegram Audio Note", MediaEngineHolder.playbackState.value.currentTrack?.title)
-    assertEquals(1, MediaEngineHolder.currentQueueEntries.size)
-
-    // Re-delivering the same requestId to PlaybackService must NOT restart playback from 0 / duplicate
-    val playerBefore = MediaEngineHolder.player!!
-    playerBefore.pause()
-    Shadows.shadowOf(app.mainLooper).idle()
-    assertFalse(playerBefore.playWhenReady)
-
-    Robolectric.buildService(PlaybackService::class.java, Intent(serviceIntent))
-      .startCommand(0, 2)
-    Shadows.shadowOf(app.mainLooper).idle()
-    assertFalse("Duplicate requestId must not re-trigger playback", MediaEngineHolder.player!!.playWhenReady)
-
-    entryController.pause().stop().destroy()
-    serviceController.destroy()
-    mainController.destroy()
-  }
-
-  @Test
-  fun `first_use_picker_displays_small_dialog_without_remembering_then_prompts_again_and_remembering_persists`() {
-    createCompletedUserRepo(fileName = "picker_flow.preferences_pb", language = AppLanguage.EN)
-    assertEquals(ExternalAudioPlaybackMode.ALWAYS_ASK, ExternalAudioPlaybackPrefs.getMode(app))
-
-    val audioFile = File(tempFolder.root, "first_use.mp3").apply {
-      writeBytes(byteArrayOf(0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00))
-    }
-    val uri1 = Uri.parse("content://${FakeExternalFilesProvider.AUTHORITY}/downloads/first_use.mp3")
-    FakeExternalFilesProvider.entries[uri1] = FakeExternalFilesProvider.Entry(
-      file = audioFile,
-      displayName = "first_use.mp3",
-      mimeType = "audio/mpeg",
-    )
-    ExternalAudioResolver.metadataProbeForTesting = { _, _, _ ->
-      ExternalAudioProbeMetadata(
-        title = "First Use Track",
-        artist = "Sonva",
-        album = "Singles",
-        durationMs = 120_000L,
-        hasAudio = true,
-      )
-    }
-
-    val shadowApp = Shadows.shadowOf(app)
-    shadowApp.clearStartedServices()
-    shadowApp.clearNextStartedActivities()
-    composeRule.mainClock.autoAdvance = false
-
-    val firstIntent = Intent(Intent.ACTION_VIEW).apply {
-      setDataAndType(uri1, "audio/mpeg")
-      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    val picker1 = Robolectric.buildActivity(ExternalAudioActivity::class.java, firstIntent).setup()
-    assertFalse("Picker Activity should remain open until user chooses", picker1.get().isFinishing)
-    assertNull("MainActivity must NOT start before user chooses", shadowApp.nextStartedActivity)
-    assertNull("PlaybackService must NOT start before user chooses", shadowApp.nextStartedService)
-
-    awaitCondition {
-      composeRule.onAllNodesWithTag("external_audio_picker_dialog").fetchSemanticsNodes().isNotEmpty()
-    }
-    // Main SONVA screen must NOT be rendered inside the lightweight picker
-    assertTrue(composeRule.onAllNodesWithTag("music_player_root_dark").fetchSemanticsNodes().isEmpty())
-    composeRule.onNodeWithTag("external_audio_remember_checkbox").assertIsOff()
-
-    // Tap Background Playback WITHOUT checking Remember
-    composeRule.onNodeWithTag("external_audio_choice_background").performClick()
-    Shadows.shadowOf(app.mainLooper).idle()
-    composeRule.mainClock.advanceTimeByFrame()
-
-    assertTrue("Picker must close right after choosing Background Playback", picker1.get().isFinishing)
-    assertNull("MainActivity must NOT open after choosing Background Playback", shadowApp.nextStartedActivity)
-    val firstServiceIntent = shadowApp.nextStartedService
-    assertNotNull(firstServiceIntent)
-    assertEquals(PlaybackService::class.java.name, firstServiceIntent!!.component?.className)
-    assertEquals(
-      "Mode must remain ALWAYS_ASK when Remember is unchecked",
-      ExternalAudioPlaybackMode.ALWAYS_ASK,
-      ExternalAudioPlaybackPrefs.getMode(app),
-    )
-
-    val svc1 = Robolectric.buildService(PlaybackService::class.java, firstServiceIntent).create().startCommand(0, 1)
-    awaitCondition {
-      MediaEngineHolder.playbackState.value.currentTrack?.uri == uri1.toString() &&
-        MediaEngineHolder.player?.playWhenReady == true
-    }
-    picker1.pause().stop().destroy()
-    assertTrue("Playback keeps running after picker Activity destroys", MediaEngineHolder.player?.playWhenReady == true)
-
-    // Second launch: picker MUST appear again since choice was not remembered
-    shadowApp.clearStartedServices()
-    shadowApp.clearNextStartedActivities()
-    val picker2 = Robolectric.buildActivity(ExternalAudioActivity::class.java, firstIntent).setup()
-    awaitCondition {
-      composeRule.onAllNodesWithTag("external_audio_picker_dialog").fetchSemanticsNodes().isNotEmpty()
-    }
-
-    // Check "Remember my choice" then tap Background Playback
-    composeRule.onNodeWithTag("external_audio_remember_checkbox").performClick()
-    composeRule.mainClock.advanceTimeByFrame()
-    composeRule.onNodeWithTag("external_audio_remember_checkbox").assertIsOn()
-    composeRule.onNodeWithTag("external_audio_choice_background").performClick()
-    Shadows.shadowOf(app.mainLooper).idle()
-    composeRule.mainClock.advanceTimeByFrame()
-
-    assertTrue(picker2.get().isFinishing)
-    assertEquals(
-      ExternalAudioPlaybackMode.BACKGROUND_PLAYBACK,
-      ExternalAudioPlaybackPrefs.getMode(app),
-    )
-    picker2.pause().stop().destroy()
-
-    // Third launch: skips picker and immediately starts PlaybackService
-    shadowApp.clearStartedServices()
-    shadowApp.clearNextStartedActivities()
-    val picker3 = Robolectric.buildActivity(ExternalAudioActivity::class.java, firstIntent).setup()
-    assertTrue("Saved Background Playback skips dialog and finishes immediately", picker3.get().isFinishing)
-    assertNull(shadowApp.nextStartedActivity)
-    assertNotNull(shadowApp.nextStartedService)
-    picker3.pause().stop().destroy()
-    svc1.destroy()
-  }
-
-  @Test
-  fun `picker_sonva_player_choice_routes_to_MainActivity_and_opens_MusicPlayer`() {
-    createCompletedUserRepo(fileName = "picker_player.preferences_pb", language = AppLanguage.AR)
-    val mp3File = File(tempFolder.root, "player_route.mp3").apply {
-      writeBytes(byteArrayOf(0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00))
-    }
-    val uri = Uri.parse("content://${FakeExternalFilesProvider.AUTHORITY}/downloads/player_route.mp3")
-    FakeExternalFilesProvider.entries[uri] = FakeExternalFilesProvider.Entry(
-      file = mp3File,
-      displayName = "player_route.mp3",
-      mimeType = "audio/mpeg",
-    )
-    ExternalAudioResolver.metadataProbeForTesting = { _, _, _ ->
-      ExternalAudioProbeMetadata(
-        title = "Midnight Echoes",
-        artist = "Sonva External",
-        album = "Singles",
-        durationMs = 180_000L,
-        hasAudio = true,
-      )
-    }
-
-    val shadowApp = Shadows.shadowOf(app)
-    shadowApp.clearStartedServices()
-    shadowApp.clearNextStartedActivities()
-    composeRule.mainClock.autoAdvance = false
-
-    val openIntent = Intent(Intent.ACTION_VIEW).apply {
-      setDataAndType(uri, "audio/mpeg")
-      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    val picker = Robolectric.buildActivity(ExternalAudioActivity::class.java, openIntent).setup()
-    awaitCondition {
-      composeRule.onAllNodesWithTag("external_audio_picker_dialog").fetchSemanticsNodes().isNotEmpty()
-    }
-    composeRule.onNodeWithTag("external_audio_choice_sonva_player").performClick()
-    Shadows.shadowOf(app.mainLooper).idle()
-    composeRule.mainClock.advanceTimeByFrame()
-
-    assertTrue(picker.get().isFinishing)
-    val routedIntent = shadowApp.nextStartedActivity
-    assertNotNull("Choosing SONVA Player must start MainActivity", routedIntent)
-    assertEquals(MainActivity::class.java.name, routedIntent!!.component?.className)
-    assertEquals(uri, routedIntent.data)
-    assertTrue((routedIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
-    picker.pause().stop().destroy()
-
-    val mainController = Robolectric.buildActivity(MainActivity::class.java, routedIntent).setup()
-    awaitCondition {
-      MediaEngineHolder.playbackState.value.currentTrack?.uri == uri.toString() &&
-        MediaEngineHolder.player?.playWhenReady == true
-    }
+    // Full SONVA player opens directly
     awaitCondition {
       composeRule.onAllNodesWithTag("music_player_root_dark").fetchSemanticsNodes().isNotEmpty()
     }
     composeRule.mainClock.advanceTimeBy(600L, ignoreFrameDuration = true)
     Shadows.shadowOf(app.mainLooper).idle()
-    assertFalse(composeRule.onAllNodesWithText("Midnight Echoes").fetchSemanticsNodes().isEmpty())
-    mainController.pause().stop().destroy()
+    assertFalse(composeRule.onAllNodesWithText("Silent Horizon").fetchSemanticsNodes().isEmpty())
+
+    // PlaybackService started for normal background continuation & notifications
+    val startedService = shadowApp.nextStartedService
+    assertNotNull(startedService)
+    assertEquals(PlaybackService::class.java.name, startedService!!.component?.className)
+
+    val serviceController = Robolectric.buildService(PlaybackService::class.java, startedService)
+      .create()
+      .startCommand(0, 1)
+
+    // Leave SONVA (pause/stop UI): audio keeps playing in background with MediaSession controls
+    mainController.pause().stop()
+    Shadows.shadowOf(app.mainLooper).idle()
+    assertTrue("Audio playback must continue when leaving SONVA", MediaEngineHolder.player?.playWhenReady == true)
+
+    val session = serviceController.get().getSessions().firstOrNull()
+    assertNotNull(session)
+    val activeItem = session!!.player.currentMediaItem
+    assertNotNull(activeItem)
+    assertEquals("Silent Horizon", activeItem!!.mediaMetadata.title?.toString())
+    assertEquals("Aura Artist", activeItem.mediaMetadata.artist?.toString())
+    assertEquals("Midnight EP", activeItem.mediaMetadata.albumTitle?.toString())
+    assertEquals(MediaMetadata.MEDIA_TYPE_MUSIC, activeItem.mediaMetadata.mediaType)
+    assertEquals(210_000L, activeItem.mediaMetadata.durationMs)
+    assertNotNull(activeItem.mediaMetadata.artworkUri)
+    assertTrue(session.player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
+    assertEquals(2, session.mediaButtonPreferences.size)
+
+    session.player.pause()
+    Shadows.shadowOf(app.mainLooper).idle()
+    assertFalse(session.player.playWhenReady)
+    session.player.play()
+    Shadows.shadowOf(app.mainLooper).idle()
+    assertTrue(session.player.playWhenReady)
+
+    serviceController.destroy()
+    mainController.destroy()
   }
 
   @Test
@@ -779,13 +521,11 @@ class ExternalAudioIntentIntegrationTest {
     Shadows.shadowOf(app).clearStartedServices()
     composeRule.mainClock.autoAdvance = false
 
-    val launchIntent = ExternalAudioPlaybackRouter.buildSonvaPlayerIntent(
-      context = app,
-      sourceIntent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(mp3Uri, "audio/mpeg")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-      },
-    )!!
+    val launchIntent = Intent(app, MainActivity::class.java).apply {
+      action = Intent.ACTION_VIEW
+      setDataAndType(mp3Uri, "audio/mpeg")
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
     val controller = Robolectric.buildActivity(MainActivity::class.java, launchIntent).setup()
 
     awaitCondition {
@@ -805,14 +545,12 @@ class ExternalAudioIntentIntegrationTest {
     Shadows.shadowOf(app.mainLooper).idle()
     assertFalse(composeRule.onAllNodesWithText("Midnight Echoes").fetchSemanticsNodes().isEmpty())
 
-    // Warm start: opening another file from Telegram via SONVA Player routes through onNewIntent
-    val secondIntent = ExternalAudioPlaybackRouter.buildSonvaPlayerIntent(
-      context = app,
-      sourceIntent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(telegramUri, "audio/ogg")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-      },
-    )!!
+    // Warm start: opening another file from Telegram opens directly via onNewIntent
+    val secondIntent = Intent(app, MainActivity::class.java).apply {
+      action = Intent.ACTION_VIEW
+      setDataAndType(telegramUri, "audio/ogg")
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
     controller.newIntent(secondIntent)
 
     awaitCondition {

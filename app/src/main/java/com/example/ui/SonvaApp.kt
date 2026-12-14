@@ -55,7 +55,6 @@ import com.example.data.model.SonvaThemeMode
 import com.example.data.model.VideoItem
 import com.example.data.preferences.StartupDestination
 import com.example.playback.ExternalAudioErrorReason
-import com.example.playback.ExternalAudioPlaybackPrefs
 import com.example.playback.QueueReorderResolver
 import com.example.playback.VideoPlaybackEngine
 import com.example.playback.events.SonvaDomainEvent
@@ -191,9 +190,6 @@ fun SonvaApp(
   var previewLang by remember { mutableStateOf<AppLanguage?>(null) }
   var previewAccent by remember { mutableStateOf<Long?>(null) }
   val appContext = LocalContext.current
-  val externalAudioPlaybackMode by remember(appContext) {
-    ExternalAudioPlaybackPrefs.observeMode(appContext)
-  }.collectAsStateWithLifecycle()
   var showPermSettingsDialog by remember { mutableStateOf(false) }
 
   val mediaPermLauncher = rememberLauncherForActivityResult(
@@ -1229,10 +1225,6 @@ fun SonvaApp(
             onExportBackupJson = libraryVm::exportFullAppBackupJson,
             onImportBackupJson = libraryVm::importFullAppBackupJson,
             onOpenAura = { navigateSingleTop(AuraRoute, currentDest?.hasRoute<AuraRoute>() == true) },
-            externalAudioPlaybackMode = externalAudioPlaybackMode,
-            onSetExternalAudioPlaybackMode = { mode ->
-              ExternalAudioPlaybackPrefs.setMode(appContext, mode)
-            },
           )
         }
 

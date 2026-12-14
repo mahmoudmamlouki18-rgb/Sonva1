@@ -304,10 +304,24 @@ object AudioTrimmer {
         if (sampleTimeUs > endUs) break
         if (sampleTimeUs >= startUs - 50_000L) {
           if (firstPtsUs < 0L) firstPtsUs = sampleTimeUs
+          val sampleFlags = extractor.sampleFlags
+          if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) != 0) {
+            return false
+          }
           info.offset = 0
           info.size = sampleSize
           info.presentationTimeUs = (sampleTimeUs - firstPtsUs).coerceAtLeast(0L)
-          info.flags = extractor.sampleFlags
+          val partialFrameFlag = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            (sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0
+          ) {
+            MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+          } else {
+            0
+          }
+          info.flags =
+            (if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0) or
+            partialFrameFlag
           muxer.writeSampleData(outTrack, buffer, info)
           wroteSamples++
         }
