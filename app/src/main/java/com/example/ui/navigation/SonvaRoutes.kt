@@ -42,6 +42,21 @@ data object HiddenVideosRoute
 data object SettingsRoute
 
 @Serializable
+data object SettingsAppearanceRoute
+
+@Serializable
+data object SettingsLibraryStorageRoute
+
+@Serializable
+data object SettingsPlaybackVideoRoute
+
+@Serializable
+data object SettingsPrivacySecurityRoute
+
+@Serializable
+data object SettingsBackupAboutRoute
+
+@Serializable
 data object BackgroundEditorRoute
 
 @Serializable
@@ -49,4 +64,3 @@ data object NotificationsSettingsRoute
 
 @Serializable
 data object AuraRoute
-

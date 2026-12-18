@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.AppLanguage
 import com.example.data.model.LibraryPreparationState
 import com.example.data.model.SonvaThemeMode
-import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.AppearanceLanguageSettingsScreen
 import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.SonvaAccentPalette
 import com.example.ui.theme.SonvaTheme
@@ -97,18 +97,15 @@ class WelcomeAndSettingsColorSwatchRobolectricTest {
 
     composeRule.setContent {
       SonvaTheme(themeMode = SonvaThemeMode.DARK, language = AppLanguage.AR, accentColorArgb = selectedAccent) {
-        SettingsScreen(
-          userName = "Tariq",
+        AppearanceLanguageSettingsScreen(
           language = AppLanguage.AR,
           themeMode = SonvaThemeMode.DARK,
-          onSetUserName = {},
+          accentColorArgb = selectedAccent,
           onSetLanguage = {},
           onSetThemeMode = {},
-          onOpenBackgroundEditor = {},
-          onOpenNotificationSettings = {},
-          onBack = {},
-          accentColorArgb = selectedAccent,
           onSelectAccentColor = { selectedAccent = it },
+          onOpenBackgroundEditor = {},
+          onBack = {},
         )
       }
     }
@@ -148,18 +145,15 @@ class WelcomeAndSettingsColorSwatchRobolectricTest {
 
     composeRule.setContent {
       SonvaTheme(themeMode = SonvaThemeMode.COLORFUL, language = AppLanguage.EN, accentColorArgb = selectedAccent) {
-        SettingsScreen(
-          userName = "Tariq",
+        AppearanceLanguageSettingsScreen(
           language = AppLanguage.EN,
           themeMode = SonvaThemeMode.COLORFUL,
-          onSetUserName = {},
+          accentColorArgb = selectedAccent,
           onSetLanguage = {},
           onSetThemeMode = {},
-          onOpenBackgroundEditor = {},
-          onOpenNotificationSettings = {},
-          onBack = {},
-          accentColorArgb = selectedAccent,
           onSelectAccentColor = { selectedAccent = it },
+          onOpenBackgroundEditor = {},
+          onBack = {},
         )
       }
     }

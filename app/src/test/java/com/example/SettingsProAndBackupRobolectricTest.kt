@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.AppLanguage
@@ -22,9 +23,16 @@ import com.example.data.model.NotificationSettings
 import com.example.data.model.PlaybackBehaviorSettings
 import com.example.data.model.SonvaThemeMode
 import com.example.data.preferences.UserPreferencesRepository
+import com.example.ui.screens.AppearanceLanguageSettingsScreen
+import com.example.ui.screens.AuraProfileScreen
 import com.example.ui.screens.BackgroundEditorScreen
+import com.example.ui.screens.BackupAboutSettingsScreen
+import com.example.ui.screens.LibraryStorageSettingsScreen
 import com.example.ui.screens.NotificationsSettingsScreen
+import com.example.ui.screens.PlaybackVideoSettingsScreen
+import com.example.ui.screens.PrivacySecuritySettingsScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.data.aura.AuraStatsSnapshot
 import com.example.ui.theme.SonvaTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -50,39 +58,27 @@ class SettingsProAndBackupRobolectricTest {
   val tempFolder = TemporaryFolder()
 
   @Test
-  fun `settings screen renders across all three theme modes and triggers pro controls`() {
+  fun `settings hub shows only 8 concise entries without avatar card and triggers all entry callbacks`() {
     var themeMode by mutableStateOf(SonvaThemeMode.LIGHT)
-    var shortFilterSec by mutableIntStateOf(0)
-    var behavior by mutableStateOf(PlaybackBehaviorSettings())
-    var clearCacheCalled = false
-    var eqOpened = false
-    var vaultOpened = false
+    val clicked = mutableListOf<String>()
 
     composeRule.setContent {
       SonvaTheme(themeMode = themeMode, language = AppLanguage.EN) {
         SettingsScreen(
-          userName = "Mazen",
           language = AppLanguage.EN,
           themeMode = themeMode,
-          onSetUserName = {},
-          onSetLanguage = {},
-          onSetThemeMode = { themeMode = it },
-          onOpenBackgroundEditor = {},
-          onOpenNotificationSettings = {},
-          onBack = {},
           audioCount = 42,
           videoCount = 7,
-          minAudioDurationSec = shortFilterSec,
-          onSetMinAudioDurationSec = { shortFilterSec = it },
-          cacheStats = CacheStorageStats(totalBytes = 1024L * 512L),
-          onClearCache = { clearCacheCalled = true },
-          playbackBehavior = behavior,
-          onUpdatePlaybackBehavior = { behavior = it },
-          onOpenEqualizer = { eqOpened = true },
           vaultLockState = HiddenVaultLockState(isPinConfigured = false, biometricAvailable = false),
-          onOpenHiddenVault = { vaultOpened = true },
-          onExportBackupJson = { "{}" },
-          onImportBackupJson = { true },
+          onOpenAppearance = { clicked += "appearance" },
+          onOpenLibraryStorage = { clicked += "library" },
+          onOpenEqualizer = { clicked += "audio" },
+          onOpenPlaybackVideo = { clicked += "playback" },
+          onOpenAura = { clicked += "aura" },
+          onOpenNotificationSettings = { clicked += "notifications" },
+          onOpenPrivacySecurity = { clicked += "privacy" },
+          onOpenBackupAbout = { clicked += "backup" },
+          onBack = { clicked += "back" },
         )
       }
     }
@@ -91,41 +87,173 @@ class SettingsProAndBackupRobolectricTest {
       themeMode = mode
       composeRule.waitForIdle()
       composeRule.onNodeWithTag("appbar_back_button").assertIsDisplayed()
-      composeRule.onNodeWithTag("settings_avatar_box").performScrollTo().assertIsDisplayed()
-      // Background tile remains accessible in all 3 modes
-      composeRule.onNodeWithTag("settings_background_tile").performScrollTo().assertIsDisplayed()
+      composeRule.onNodeWithTag("settings_avatar_box").assertDoesNotExist()
+      composeRule.onNodeWithTag("settings_profile_tile").assertDoesNotExist()
+      composeRule.onNodeWithTag("settings_pause_headset_switch").assertDoesNotExist()
+      composeRule.onNodeWithTag("settings_short_filter_30").assertDoesNotExist()
     }
 
-    // Short-track duration filter chip updates to 30s
+    listOf(
+      "settings_entry_appearance" to "appearance",
+      "settings_entry_library" to "library",
+      "settings_entry_audio" to "audio",
+      "settings_entry_playback" to "playback",
+      "settings_entry_aura" to "aura",
+      "settings_entry_notifications" to "notifications",
+      "settings_entry_privacy" to "privacy",
+      "settings_entry_backup_about" to "backup",
+    ).forEach { (tag, expected) ->
+      composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+      assertTrue(clicked.contains(expected))
+    }
+    assertEquals(8, clicked.size)
+  }
+
+  @Test
+  fun `settings subpages render and trigger all pro controls cleanly`() {
+    var page by mutableIntStateOf(0)
+    var themeMode by mutableStateOf(SonvaThemeMode.DARK)
+    var shortFilterSec by mutableIntStateOf(0)
+    var behavior by mutableStateOf(PlaybackBehaviorSettings())
+    var clearCacheCalled = false
+    var rescanCalled = false
+    var vaultOpened = false
+    var bgOpened = false
+    var biometricEnabled by mutableStateOf(false)
+
+    composeRule.setContent {
+      SonvaTheme(themeMode = themeMode, language = AppLanguage.EN) {
+        when (page) {
+          0 -> AppearanceLanguageSettingsScreen(
+            language = AppLanguage.EN,
+            themeMode = themeMode,
+            accentColorArgb = 0xFFFF9D2EL,
+            onSetLanguage = {},
+            onSetThemeMode = { themeMode = it },
+            onSelectAccentColor = {},
+            onOpenBackgroundEditor = { bgOpened = true },
+            onBack = {},
+          )
+          1 -> LibraryStorageSettingsScreen(
+            audioCount = 42,
+            videoCount = 7,
+            isRescanning = false,
+            minAudioDurationSec = shortFilterSec,
+            cacheStats = CacheStorageStats(totalBytes = 1024L * 512L),
+            onRescanLibrary = { rescanCalled = true },
+            onSetMinAudioDurationSec = { shortFilterSec = it },
+            onClearCache = { clearCacheCalled = true },
+            onBack = {},
+          )
+          2 -> PlaybackVideoSettingsScreen(
+            playbackBehavior = behavior,
+            onUpdatePlaybackBehavior = { behavior = it },
+            onBack = {},
+          )
+          3 -> PrivacySecuritySettingsScreen(
+            vaultLockState = HiddenVaultLockState(
+              isPinConfigured = true,
+              biometricAvailable = true,
+              biometricEnabled = biometricEnabled,
+            ),
+            onSetupVaultPin = { true },
+            onChangeVaultPin = { _, _ -> com.example.ui.viewmodel.PinChangeResult.Success },
+            onToggleVaultBiometric = { biometricEnabled = it },
+            onOpenHiddenVault = { vaultOpened = true },
+            onBack = {},
+          )
+          else -> BackupAboutSettingsScreen(
+            onExportBackupJson = { "{}" },
+            onImportBackupJson = { true },
+            onBack = {},
+          )
+        }
+      }
+    }
+
+    composeRule.onNodeWithTag("settings_background_tile").performScrollTo().performClick()
+    assertTrue(bgOpened)
+
+    page = 1
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("settings_rescan_btn").performScrollTo().performClick()
+    assertTrue(rescanCalled)
     composeRule.onNodeWithTag("settings_short_filter_30").performScrollTo().performClick()
     assertEquals(30, shortFilterSec)
+    composeRule.onNodeWithTag("settings_clear_cache_btn").performScrollTo().performClick()
+    assertTrue(clearCacheCalled)
+    composeRule.onNodeWithText("App cache cleared").assertIsDisplayed()
 
-    // Playback behavior switches & Equalizer shortcut
-    composeRule.onNodeWithTag("settings_eq_shortcut_tile").performScrollTo().performClick()
-    assertTrue(eqOpened)
-
+    page = 2
+    composeRule.waitForIdle()
     composeRule.onNodeWithTag("settings_pause_headset_switch").performScrollTo().performClick()
     assertFalse(behavior.pauseOnHeadsetDisconnect)
-
+    composeRule.onNodeWithTag("settings_remember_pos_switch").performScrollTo().performClick()
+    assertFalse(behavior.rememberPlaybackPosition)
     composeRule.onNodeWithTag("settings_video_resize_2").performScrollTo().performClick()
     assertEquals(2, behavior.defaultVideoResizeMode)
+    composeRule.onNodeWithTag("settings_video_autorotate_switch").performScrollTo().performClick()
+    assertTrue(behavior.videoAutoRotateFullscreen)
 
-    // Vault open shortcut
+    page = 3
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("settings_vault_biometric_switch").performScrollTo().performClick()
+    assertTrue(biometricEnabled)
     composeRule.onNodeWithTag("settings_open_vault_tile").performScrollTo().performClick()
     assertTrue(vaultOpened)
 
-    // Backup buttons & About dialog
+    page = 4
+    composeRule.waitForIdle()
     composeRule.onNodeWithTag("settings_backup_export_btn").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("settings_backup_import_btn").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_share_app_tile").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("settings_about_tile").performScrollTo().performClick()
     composeRule.onNodeWithTag("settings_about_dialog").assertIsDisplayed()
     composeRule.onNodeWithText("Done").performClick()
     composeRule.waitForIdle()
+  }
 
-    // Clear cache button triggers callback and shows snackbar
-    composeRule.onNodeWithTag("settings_clear_cache_btn").performScrollTo().performClick()
-    assertTrue(clearCacheCalled)
-    composeRule.onNodeWithText("App cache cleared").assertIsDisplayed()
+  @Test
+  fun `aura profile allows editing and clearing greeting name without avatar`() {
+    var userName by mutableStateOf("")
+
+    composeRule.setContent {
+      SonvaTheme(themeMode = SonvaThemeMode.DARK, language = AppLanguage.EN) {
+        AuraProfileScreen(
+          learningEnabled = true,
+          stats = AuraStatsSnapshot(),
+          suggestions = emptyList(),
+          onSetLearningEnabled = {},
+          onAcceptSuggestion = {},
+          onDismissSuggestion = { _, _ -> },
+          onClearAllData = {},
+          onBack = {},
+          userName = userName,
+          onSetUserName = { userName = it },
+        )
+      }
+    }
+
+    composeRule.onNodeWithTag("settings_avatar_box").assertDoesNotExist()
+    composeRule.onNodeWithTag("aura_greeting_card").assertIsDisplayed()
+    composeRule.onNodeWithText("No name set — Aura uses generic greetings").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("aura_edit_name_btn").performClick()
+    composeRule.onNodeWithTag("aura_edit_name_dialog").assertIsDisplayed()
+    composeRule.onNodeWithTag("aura_name_input").performClick()
+    composeRule.onNodeWithTag("aura_name_input").performTextReplacement("Nadia")
+    composeRule.onNodeWithTag("aura_name_save_btn").performClick()
+    composeRule.waitForIdle()
+
+    assertEquals("Nadia", userName)
+    composeRule.onNodeWithText("Hello, Nadia").assertIsDisplayed()
+
+    // Clearing reverts to generic greeting
+    composeRule.onNodeWithTag("aura_edit_name_btn").performClick()
+    composeRule.onNodeWithTag("aura_name_clear_btn").performClick()
+    composeRule.waitForIdle()
+    assertEquals("", userName)
+    composeRule.onNodeWithText("No name set — Aura uses generic greetings").assertIsDisplayed()
   }
 
   @Test

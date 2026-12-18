@@ -78,6 +78,11 @@ import com.example.ui.navigation.LyricsRoute
 import com.example.ui.navigation.MusicPlayerRoute
 import com.example.ui.navigation.NotificationsSettingsRoute
 import com.example.ui.navigation.PlaylistDetailRoute
+import com.example.ui.navigation.SettingsAppearanceRoute
+import com.example.ui.navigation.SettingsBackupAboutRoute
+import com.example.ui.navigation.SettingsLibraryStorageRoute
+import com.example.ui.navigation.SettingsPlaybackVideoRoute
+import com.example.ui.navigation.SettingsPrivacySecurityRoute
 import com.example.ui.navigation.SettingsRoute
 import com.example.ui.navigation.SplashRoute
 import com.example.ui.navigation.VideoPlayerRoute
@@ -87,19 +92,24 @@ import com.example.ui.navigation.evaluateVideoRouteNavigation
 import com.example.ui.navigation.navigateSingleTopRoute
 import com.example.ui.navigation.resolveAppRequestedOrientationOrNull
 import com.example.ui.navigation.resolveVideoForPlayerRoute
+import com.example.ui.screens.AppearanceLanguageSettingsScreen
 import com.example.ui.screens.ArtistDetailScreen
 import com.example.ui.screens.AudioCutterScreen
 import com.example.ui.screens.AuraProfileScreen
 import com.example.ui.screens.BackgroundEditorScreen
+import com.example.ui.screens.BackupAboutSettingsScreen
 import com.example.ui.sonva.SonvaAudioScreen
 import com.example.ui.screens.EditLyricsScreen
 import com.example.ui.screens.FlagSecureEffect
 import com.example.ui.screens.HiddenVideosScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LibraryStorageSettingsScreen
 import com.example.ui.screens.LyricsScreen
 import com.example.ui.screens.MusicPlayerScreen
 import com.example.ui.screens.NotificationsSettingsScreen
+import com.example.ui.screens.PlaybackVideoSettingsScreen
 import com.example.ui.screens.PlaylistDetailScreen
+import com.example.ui.screens.PrivacySecuritySettingsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.VideoPlayerScreen
@@ -162,7 +172,6 @@ fun SonvaApp(
   val prepState by libraryVm.prepState.collectAsStateWithLifecycle()
   val notifSettings by libraryVm.notificationSettings.collectAsStateWithLifecycle()
   val reorderHintShown by libraryVm.reorderHintShown.collectAsStateWithLifecycle()
-  val profileAvatarPath by libraryVm.profileAvatarPath.collectAsStateWithLifecycle()
   val minAudioDurationSec by libraryVm.minAudioDurationSec.collectAsStateWithLifecycle()
   val playbackBehaviorLoaded by libraryVm.playbackBehaviorLoaded.collectAsStateWithLifecycle()
   val playbackBehavior by libraryVm.playbackBehavior.collectAsStateWithLifecycle()
@@ -1177,11 +1186,40 @@ fun SonvaApp(
 
         composable<SettingsRoute> {
           SettingsScreen(
-            userName = userName,
+            language = language,
+            themeMode = themeMode,
+            audioCount = allTracks.size,
+            videoCount = videos.size,
+            vaultLockState = vaultLockState,
+            onOpenAppearance = {
+              navigateSingleTop(SettingsAppearanceRoute, currentDest?.hasRoute<SettingsAppearanceRoute>() == true)
+            },
+            onOpenLibraryStorage = {
+              navigateSingleTop(SettingsLibraryStorageRoute, currentDest?.hasRoute<SettingsLibraryStorageRoute>() == true)
+            },
+            onOpenEqualizer = { navigateSingleTop(EqualizerRoute, isEqualizerRoute) },
+            onOpenPlaybackVideo = {
+              navigateSingleTop(SettingsPlaybackVideoRoute, currentDest?.hasRoute<SettingsPlaybackVideoRoute>() == true)
+            },
+            onOpenAura = { navigateSingleTop(AuraRoute, currentDest?.hasRoute<AuraRoute>() == true) },
+            onOpenNotificationSettings = {
+              navigateSingleTop(NotificationsSettingsRoute, currentDest?.hasRoute<NotificationsSettingsRoute>() == true)
+            },
+            onOpenPrivacySecurity = {
+              navigateSingleTop(SettingsPrivacySecurityRoute, currentDest?.hasRoute<SettingsPrivacySecurityRoute>() == true)
+            },
+            onOpenBackupAbout = {
+              navigateSingleTop(SettingsBackupAboutRoute, currentDest?.hasRoute<SettingsBackupAboutRoute>() == true)
+            },
+            onBack = { navController.popBackStack() },
+          )
+        }
+
+        composable<SettingsAppearanceRoute> {
+          AppearanceLanguageSettingsScreen(
             language = language,
             themeMode = themeMode,
             accentColorArgb = bgSettings.accentColorArgb,
-            onSetUserName = { name -> scope.launch { libraryVm.prefs.setUserName(name) } },
             onSetLanguage = { lang -> scope.launch { libraryVm.prefs.setLanguage(lang) } },
             onSetThemeMode = { mode -> scope.launch { libraryVm.prefs.setThemeMode(mode) } },
             onSelectAccentColor = { argb ->
@@ -1198,32 +1236,48 @@ fun SonvaApp(
             onOpenBackgroundEditor = {
               navigateSingleTop(BackgroundEditorRoute, currentDest?.hasRoute<BackgroundEditorRoute>() == true)
             },
-            onOpenNotificationSettings = {
-              navigateSingleTop(NotificationsSettingsRoute, currentDest?.hasRoute<NotificationsSettingsRoute>() == true)
-            },
             onBack = { navController.popBackStack() },
-            avatarPath = profileAvatarPath,
-            onPickAvatar = libraryVm::saveProfileAvatar,
-            onRemoveAvatar = libraryVm::removeProfileAvatar,
+          )
+        }
+
+        composable<SettingsLibraryStorageRoute> {
+          LibraryStorageSettingsScreen(
             audioCount = allTracks.size,
             videoCount = videos.size,
             isRescanning = prepState.isPreparing,
-            onRescanLibrary = { libraryVm.scanAllMedia() },
             minAudioDurationSec = minAudioDurationSec,
-            onSetMinAudioDurationSec = libraryVm::setMinAudioDurationSec,
             cacheStats = cacheStats,
+            onRescanLibrary = { libraryVm.scanAllMedia() },
+            onSetMinAudioDurationSec = libraryVm::setMinAudioDurationSec,
             onClearCache = { libraryVm.clearAppCache() },
+            onBack = { navController.popBackStack() },
+          )
+        }
+
+        composable<SettingsPlaybackVideoRoute> {
+          PlaybackVideoSettingsScreen(
             playbackBehavior = playbackBehavior,
             onUpdatePlaybackBehavior = libraryVm::savePlaybackBehavior,
-            onOpenEqualizer = { navigateSingleTop(EqualizerRoute, isEqualizerRoute) },
+            onBack = { navController.popBackStack() },
+          )
+        }
+
+        composable<SettingsPrivacySecurityRoute> {
+          PrivacySecuritySettingsScreen(
             vaultLockState = vaultLockState,
             onSetupVaultPin = libraryVm.videoController::setupPin,
             onChangeVaultPin = libraryVm.videoController::changePin,
             onToggleVaultBiometric = libraryVm.videoController::setBiometricEnabled,
             onOpenHiddenVault = { navigateSingleTop(HiddenVideosRoute, isHiddenVaultRoute) },
+            onBack = { navController.popBackStack() },
+          )
+        }
+
+        composable<SettingsBackupAboutRoute> {
+          BackupAboutSettingsScreen(
             onExportBackupJson = libraryVm::exportFullAppBackupJson,
             onImportBackupJson = libraryVm::importFullAppBackupJson,
-            onOpenAura = { navigateSingleTop(AuraRoute, currentDest?.hasRoute<AuraRoute>() == true) },
+            onBack = { navController.popBackStack() },
           )
         }
 
@@ -1281,6 +1335,8 @@ fun SonvaApp(
             onDismissSuggestion = auraVm::dismissSuggestion,
             onClearAllData = auraVm::clearAllAuraData,
             onBack = { navController.popBackStack() },
+            userName = userName,
+            onSetUserName = { name -> scope.launch { libraryVm.prefs.setUserName(name) } },
           )
         }
       }

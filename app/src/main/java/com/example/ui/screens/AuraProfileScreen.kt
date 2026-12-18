@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Insights
@@ -43,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -92,6 +94,8 @@ fun AuraProfileScreen(
   onDismissSuggestion: (String, String) -> Unit,
   onClearAllData: () -> Unit,
   onBack: () -> Unit,
+  userName: String = "",
+  onSetUserName: ((String) -> Unit)? = null,
 ) {
   val strings = LocalSonvaStrings.current
   val glass = LocalSonvaGlass.current
@@ -101,6 +105,7 @@ fun AuraProfileScreen(
   val scope = rememberCoroutineScope()
 
   var showResetDialog by remember { mutableStateOf(false) }
+  var showNameDialog by remember { mutableStateOf(false) }
 
   LaunchedEffect(feedbackKey) {
     when (feedbackKey) {
@@ -144,6 +149,60 @@ fun AuraProfileScreen(
     )
   }
 
+  if (showNameDialog && onSetUserName != null) {
+    var editedName by remember(userName) { mutableStateOf(userName) }
+    AlertDialog(
+      onDismissRequest = { showNameDialog = false },
+      containerColor = palette.dialogSurface,
+      titleContentColor = palette.textPrimary,
+      textContentColor = palette.textSecondary,
+      modifier = Modifier.testTag("aura_edit_name_dialog"),
+      title = { Text(strings.profileName, fontWeight = FontWeight.Bold) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = editedName,
+            onValueChange = { editedName = it },
+            singleLine = true,
+            label = { Text(strings.yourNameLabel) },
+            placeholder = { Text(strings.welcomeNamePlaceholder) },
+            modifier = Modifier.fillMaxWidth().testTag("aura_name_input"),
+          )
+          if (editedName.isNotBlank() || userName.isNotBlank()) {
+            TextButton(
+              onClick = {
+                onSetUserName("")
+                showNameDialog = false
+              },
+              modifier = Modifier.heightIn(min = 48.dp).testTag("aura_name_clear_btn"),
+            ) {
+              Text(strings.pro.auraGreetingClearAction, color = palette.textSecondary)
+            }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            onSetUserName(editedName.trim())
+            showNameDialog = false
+          },
+          modifier = Modifier.heightIn(min = 48.dp).testTag("aura_name_save_btn"),
+        ) {
+          Text(strings.save, color = accent, fontWeight = FontWeight.Bold)
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = { showNameDialog = false },
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text(strings.cancel, color = palette.textSecondary)
+        }
+      },
+    )
+  }
+
   Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize()) {
       GlassAppBar(title = strings.auraScreenTitle, showBack = true, onBackClick = onBack)
@@ -159,6 +218,84 @@ fun AuraProfileScreen(
           .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
+        // Aura Greeting Name Card (text-only personalization, no avatar)
+        val trimmedName = userName.trim()
+        GlassCard(
+          fillColor = palette.cardFill,
+          borderColor = palette.border,
+          shape = RoundedCornerShape(24.dp),
+          modifier = Modifier.fillMaxWidth().testTag("aura_greeting_card"),
+        ) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Box(
+              modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(accent.copy(alpha = 0.16f)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = strings.profileName,
+                tint = accent,
+                modifier = Modifier.size(22.dp),
+              )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = if (trimmedName.isNotEmpty()) {
+                  "${strings.greetingHello}, $trimmedName"
+                } else {
+                  strings.pro.auraGreetingCardTitle
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = if (trimmedName.isNotEmpty()) {
+                  String.format(strings.pro.auraGreetingNamedFmt, trimmedName)
+                } else {
+                  strings.pro.auraGreetingGenericSubtitle
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary,
+              )
+            }
+            if (onSetUserName != null) {
+              OutlinedButton(
+                onClick = { showNameDialog = true },
+                border = BorderStroke(1.dp, palette.border),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier
+                  .heightIn(min = 48.dp)
+                  .testTag("aura_edit_name_btn"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Edit,
+                  contentDescription = strings.pro.settingsEditNameAction,
+                  tint = accent,
+                  modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                  text = strings.pro.settingsEditNameAction,
+                  style = MaterialTheme.typography.labelLarge,
+                  color = palette.textPrimary,
+                )
+              }
+            }
+          }
+        }
+
         // Privacy & Adaptive Learning Toggle Card
         GlassCard(
           fillColor = palette.cardFill,

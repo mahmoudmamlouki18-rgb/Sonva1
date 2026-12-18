@@ -31,6 +31,7 @@ import com.example.ui.components.SonvaActionPillCornerRadius
 import com.example.ui.components.SonvaBevelGlassStyle
 import com.example.ui.components.rememberSonvaBevelGlassStyle
 import com.example.ui.screens.MusicLibraryScreen
+import com.example.ui.screens.AppearanceLanguageSettingsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.SonvaTheme
@@ -206,31 +207,30 @@ class SonvaUiRobolectricTest {
   }
 
   @Test
-  fun `settings screen switches language dynamically between Arabic and English`() {
+  fun `appearance settings switches language dynamically between Arabic and English`() {
     composeRule.setContent {
       var lang by androidx.compose.runtime.remember { mutableStateOf(AppLanguage.AR) }
       var theme by androidx.compose.runtime.remember { mutableStateOf(SonvaThemeMode.COLORFUL) }
       SonvaTheme(themeMode = theme, language = lang) {
-        SettingsScreen(
-          userName = "Mazen",
+        AppearanceLanguageSettingsScreen(
           language = lang,
           themeMode = theme,
-          onSetUserName = {},
+          accentColorArgb = 0xFFFF9D2EL,
           onSetLanguage = { lang = it },
           onSetThemeMode = { theme = it },
+          onSelectAccentColor = {},
           onOpenBackgroundEditor = {},
-          onOpenNotificationSettings = {},
           onBack = {},
         )
       }
     }
 
     composeRule.waitForIdle()
-    composeRule.onNodeWithText("الإعدادات").assertIsDisplayed()
+    composeRule.onNodeWithText("المظهر واللغة").assertIsDisplayed()
 
     composeRule.onNodeWithTag("settings_lang_en").performScrollTo().performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithText("Settings").assertIsDisplayed()
+    composeRule.onNodeWithText("Appearance & Language").assertIsDisplayed()
   }
 
   @Test
