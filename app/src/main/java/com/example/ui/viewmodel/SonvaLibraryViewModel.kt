@@ -133,7 +133,7 @@ class SonvaLibraryViewModel(application: Application) : AndroidViewModel(applica
     .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
   val language = prefs.languageFlow
-    .stateIn(viewModelScope, SharingStarted.Eagerly, AppLanguage.AR)
+    .stateIn(viewModelScope, SharingStarted.Eagerly, AppLanguage.EN)
 
   val themeMode = prefs.themeModeFlow
     .stateIn(viewModelScope, SharingStarted.Eagerly, SonvaThemeMode.DARK)

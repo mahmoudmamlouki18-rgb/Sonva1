@@ -209,7 +209,7 @@ class Rm10PreferencesAndQueueConsistencyTest {
     val repo = UserPreferencesRepository.createForTesting(app, store, autoMigrate = true)
 
     assertEquals(SonvaThemeMode.DARK, repo.themeModeFlow.first())
-    assertEquals(AppLanguage.AR, repo.languageFlow.first())
+    assertEquals(AppLanguage.EN, repo.languageFlow.first())
     assertEquals(emptySet<String>(), repo.favoriteIdsFlow.first())
     assertEquals(NotificationSettings(), repo.notificationSettingsFlow.first())
     assertEquals(PlaybackBehaviorSettings(), repo.playbackBehaviorFlow.first())

@@ -62,7 +62,7 @@ class PlaybackService : MediaLibraryService() {
   private var lastNotifiedBrowseIds: List<String>? = null
 
   @Volatile
-  private var currentLanguage: AppLanguage = AppLanguage.AR
+  private var currentLanguage: AppLanguage = AppLanguage.EN
   private var hasPostedStandbyNotification = false
 
   private var tickCount = 0

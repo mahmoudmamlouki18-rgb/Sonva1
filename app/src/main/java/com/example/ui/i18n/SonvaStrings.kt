@@ -1969,4 +1969,4 @@ fun stringsFor(language: AppLanguage): SonvaStrings = when (language) {
   AppLanguage.FR -> FrenchSonvaStrings
 }
 
-val LocalSonvaStrings = staticCompositionLocalOf { ArabicSonvaStrings }
+val LocalSonvaStrings = staticCompositionLocalOf { EnglishSonvaStrings }

@@ -73,7 +73,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 fun SonvaTheme(
   themeMode: SonvaThemeMode = SonvaThemeMode.DARK,
   accentColorArgb: Long = 0xFFFF9D2EL,
-  language: AppLanguage = AppLanguage.AR,
+  language: AppLanguage = AppLanguage.EN,
   content: @Composable () -> Unit,
 ) {
   val accent = Color(accentColorArgb.toInt())

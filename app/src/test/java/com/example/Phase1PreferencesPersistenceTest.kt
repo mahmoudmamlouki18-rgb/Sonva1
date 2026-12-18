@@ -311,6 +311,20 @@ class Phase1PreferencesPersistenceTest {
   }
 
   @Test
+  fun `default language is EN when no preference is saved`() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    com.example.playback.EchoNotificationLocalizer.resetForTesting(context)
+    val storeFile = tempFolder.newFile("sonva_default_language.preferences_pb")
+    val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { storeFile }
+    val repo = UserPreferencesRepository.createForTesting(context, dataStore)
+
+    assertEquals(AppLanguage.EN, repo.languageFlow.first())
+    assertEquals(AppLanguage.EN, AppLanguage.fromCode(null))
+    assertEquals(AppLanguage.EN, AppLanguage.fromCode("unknown_code"))
+    assertEquals(AppLanguage.EN, com.example.playback.EchoNotificationLocalizer.resolveLanguageImmediate(context))
+  }
+
+  @Test
   fun `migrates legacy EQ_VISUALIZER_STYLE to CANVAS_VISUALIZER_STYLE and writes new styles away from eq_ keys`() = runTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val storeFile = tempFolder.newFile("sonva_visualizer_migration.preferences_pb")

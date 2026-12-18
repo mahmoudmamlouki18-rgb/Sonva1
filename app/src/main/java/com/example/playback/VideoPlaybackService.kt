@@ -51,7 +51,7 @@ class VideoPlaybackService : MediaSessionService() {
   private val serviceScope = CoroutineScope(serviceJob + Dispatchers.Main.immediate)
 
   @Volatile
-  private var currentLanguage: AppLanguage = AppLanguage.AR
+  private var currentLanguage: AppLanguage = AppLanguage.EN
   private var hasPostedStandbyNotification = false
 
   override fun onCreate() {
