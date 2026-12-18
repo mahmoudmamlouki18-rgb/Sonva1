@@ -65,8 +65,8 @@ private data class PendingVerseOverride(
 
 class SonvaPlayerViewModel(application: Application) : AndroidViewModel(application) {
 
-  private val ctx = application.applicationContext
-  private val prefs = UserPreferencesRepository.getInstance(ctx)
+  private val ctx: android.content.Context get() = getApplication<Application>()
+  private val prefs = UserPreferencesRepository.getInstance(application.applicationContext)
 
   val playbackState: StateFlow<PlaybackSnapshot> = MediaEngineHolder.playbackState
   val visualizerFrame: StateFlow<VisualizerFrame> = MediaEngineHolder.visualizerEngine.frame

@@ -48,6 +48,7 @@ import com.example.playback.events.SonvaDomainEvent
 import com.example.playback.events.SonvaEventBus
 import com.example.playback.events.TransitionReason
 import com.example.playback.pegel.ReverbRoom
+import com.example.playback.pegel.SonvaPegelCompatBridge
 import com.example.playback.pegel.SoundState
 import com.example.playback.pegel.Tuning
 import kotlinx.coroutines.CoroutineScope
@@ -109,9 +110,17 @@ object MediaEngineHolder {
     visualizerEngine.onPcmSamples(samples, sampleRateHz)
   }
 
+  val pegelCompatProcessor = SonvaPegelCompatAudioProcessor()
+
   val reverbProcessor = SonvaReverbAudioProcessor()
 
   val masterVolumeProcessor = SonvaMasterVolumeAudioProcessor()
+
+  init {
+    SonvaPegelCompatBridge.onPlanUpdated = { plan, enabled ->
+      pegelCompatProcessor.updatePlan(plan, enabled)
+    }
+  }
 
   private val preEqCutoffsHz = floatArrayOf(
     45f, 90f, 180f, 355f, 710f, 1415f, 2830f, 5650f, 11300f, 20000f,
@@ -441,6 +450,7 @@ object MediaEngineHolder {
           .setAudioProcessors(
             arrayOf(
               pcmTapProcessor,
+              pegelCompatProcessor,
               reverbProcessor,
               masterVolumeProcessor,
             )
@@ -563,6 +573,9 @@ object MediaEngineHolder {
     hasDirectDspPipeline = hasDirectDsp && !usePegelOnly
     usePegelOnlyMode = usePegelOnly
 
+    SonvaPegelCompatBridge.onPlanUpdated = { plan, enabled ->
+      pegelCompatProcessor.updatePlan(plan, enabled)
+    }
     if (usePegelOnly) {
       val initialVolPercent = currentPegelSettings.masterVolumePercent
       exoPlayer.volume = SonvaMasterVolumeControl.playerVolumeForPercent(initialVolPercent)
@@ -889,6 +902,8 @@ object MediaEngineHolder {
     playerListener = null
 
     pcmTapProcessor.tapEnabled = false
+    SonvaPegelCompatBridge.clear()
+    pegelCompatProcessor.updatePlan(null, false)
     reverbProcessor.reset()
     masterVolumeProcessor.reset()
     visualizerEngine.release()

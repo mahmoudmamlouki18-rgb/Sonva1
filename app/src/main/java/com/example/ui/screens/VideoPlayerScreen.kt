@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.graphics.Rect
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -11,6 +12,7 @@ import android.util.Rational
 import android.view.LayoutInflater
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -98,6 +100,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -211,6 +215,7 @@ fun VideoPlayerScreen(
   var nightModeEnabled by remember { mutableStateOf(false) }
   var mirrorEnabled by remember { mutableStateOf(false) }
   var zoomScale by remember { mutableFloatStateOf(1f) }
+  var videoSourceRect by remember { mutableStateOf<Rect?>(null) }
 
   var resizeOption by remember(defaultResizeIndex) {
     mutableStateOf(VideoResizeOption.entries.getOrElse(defaultResizeIndex) { VideoResizeOption.FIT })
@@ -315,9 +320,52 @@ fun VideoPlayerScreen(
     }
   }
 
+  LaunchedEffect(
+    activity,
+    fromHiddenVault,
+    videoState.playing,
+    videoState.errorMessage,
+    isLocked,
+    videoState.mediaDetails?.width,
+    videoState.mediaDetails?.height,
+    video?.width,
+    video?.height,
+    videoSourceRect,
+  ) {
+    if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O || video == null) {
+      return@LaunchedEffect
+    }
+    val hiddenSession = fromHiddenVault || VideoPlaybackEngine.isCurrentSessionHiddenVault()
+    val w = videoState.mediaDetails?.width ?: video.width
+    val h = videoState.mediaDetails?.height ?: video.height
+    val allowAutoEnter = !hiddenSession &&
+      videoState.playing &&
+      videoState.errorMessage == null &&
+      !isLocked
+    runCatching {
+      activity.setPictureInPictureParams(
+        buildVideoPipParams(
+          width = w,
+          height = h,
+          sourceRectHint = videoSourceRect,
+          autoEnterEnabled = allowAutoEnter,
+        )
+      )
+    }
+  }
+
   DisposableEffect(manageOrientationLocally) {
     val prevBrightness = activity?.window?.attributes?.screenBrightness
     onDispose {
+      if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+          activity.setPictureInPictureParams(
+            PictureInPictureParams.Builder()
+              .setAutoEnterEnabled(false)
+              .build()
+          )
+        }
+      }
       if (manageOrientationLocally) {
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
       }
@@ -453,6 +501,19 @@ fun VideoPlayerScreen(
       },
       modifier = Modifier
         .fillMaxSize()
+        .onGloballyPositioned { coords ->
+          val b = coords.boundsInWindow()
+          val left = b.left.roundToInt()
+          val top = b.top.roundToInt()
+          val right = b.right.roundToInt()
+          val bottom = b.bottom.roundToInt()
+          if (right > left && bottom > top) {
+            val nextRect = Rect(left, top, right, bottom)
+            if (videoSourceRect != nextRect) {
+              videoSourceRect = nextRect
+            }
+          }
+        }
         .graphicsLayer {
           scaleX = effectiveScaleX
           scaleY = zoomScale
@@ -777,6 +838,8 @@ fun VideoPlayerScreen(
                         activity = activity,
                         width = videoState.mediaDetails?.width ?: activeVideo.width,
                         height = videoState.mediaDetails?.height ?: activeVideo.height,
+                        sourceRectHint = videoSourceRect,
+                        isHiddenVault = fromHiddenVault,
                       )
                     },
                     modifier = Modifier
@@ -1270,17 +1333,47 @@ private fun rememberIsInPipMode(activity: Activity?): Boolean {
   return pipMode
 }
 
-private fun enterVideoPipMode(activity: Activity?, width: Int, height: Int) {
-  if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+@RequiresApi(Build.VERSION_CODES.O)
+internal fun buildVideoPipParams(
+  width: Int,
+  height: Int,
+  sourceRectHint: Rect? = null,
+  autoEnterEnabled: Boolean = false,
+): PictureInPictureParams {
   val safeW = width.coerceAtLeast(1)
   val safeH = height.coerceAtLeast(1)
   val rawRatio = safeW.toFloat() / safeH.toFloat()
   val clampedRatio = rawRatio.coerceIn(1f / 2.39f, 2.39f)
   val rational = Rational((clampedRatio * 1000).roundToInt(), 1000)
+  return PictureInPictureParams.Builder()
+    .setAspectRatio(rational)
+    .apply {
+      if (sourceRectHint != null && !sourceRectHint.isEmpty) {
+        setSourceRectHint(sourceRectHint)
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        setAutoEnterEnabled(autoEnterEnabled)
+      }
+    }
+    .build()
+}
+
+private fun enterVideoPipMode(
+  activity: Activity?,
+  width: Int,
+  height: Int,
+  sourceRectHint: Rect? = null,
+  isHiddenVault: Boolean = false,
+) {
+  if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+  if (isHiddenVault || VideoPlaybackEngine.isCurrentSessionHiddenVault()) return
   runCatching {
-    val params = PictureInPictureParams.Builder()
-      .setAspectRatio(rational)
-      .build()
+    val params = buildVideoPipParams(
+      width = width,
+      height = height,
+      sourceRectHint = sourceRectHint,
+      autoEnterEnabled = false,
+    )
     activity.enterPictureInPictureMode(params)
   }
 }

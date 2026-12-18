@@ -1,6 +1,7 @@
 package com.example.data.media
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
@@ -103,6 +104,7 @@ object MediaStoreRepository {
   internal var videoThumbExtractorForTesting: (suspend (Context, VideoItem, File) -> Boolean)? = null
 
   @VisibleForTesting
+  @SuppressLint("ApplySharedPref")
   internal fun resetRuntimeCachesForTesting(context: Context? = null) {
     lastAudioScanStamp = null
     lastSavedAudioSnapshot = null

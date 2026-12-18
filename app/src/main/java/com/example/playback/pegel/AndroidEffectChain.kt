@@ -29,9 +29,14 @@ class AndroidEffectChain private constructor(
   private var dynamics: Any?,
   private var virtualizer: Virtualizer?,
   private var reverb: PresetReverb?,
+  private val usePcmCompat: Boolean,
 ) : EffectChain {
 
-  override val status = ChainStatus(dynamics != null, virtualizer != null, reverb != null)
+  override val status = ChainStatus(
+    dynamics = dynamics != null || usePcmCompat,
+    virtualizer = virtualizer != null || usePcmCompat,
+    reverb = reverb != null,
+  )
   @Volatile override var onControlLost: (() -> Unit)? = null
   private var last: ChainPlan? = null
   private var released = false
@@ -56,6 +61,13 @@ class AndroidEffectChain private constructor(
         // silently. (A session whose player died does NOT throw — see EffectEngine.forgetPlayers.)
         if (!ok) onControlLost?.invoke()
       }
+    } else if (usePcmCompat) {
+      val compatPlan = if (virtualizer != null) {
+        plan.copy(virtualizerStrength = null)
+      } else {
+        plan
+      }
+      SonvaPegelCompatBridge.apply(sessionId, compatPlan, enabled)
     }
     virtualizer?.let { v ->
       guard("virtualizer") {
@@ -110,6 +122,9 @@ class AndroidEffectChain private constructor(
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       guard("release dynamics") { (dynamics as? DynamicsProcessing)?.release() }
     }
+    if (usePcmCompat) {
+      SonvaPegelCompatBridge.release(sessionId)
+    }
     guard("release virtualizer") { virtualizer?.release() }
     guard("release reverb") { reverb?.release() }
     dynamics = null
@@ -119,7 +134,8 @@ class AndroidEffectChain private constructor(
 
   companion object {
     fun create(sessionId: Int, frameDurationMs: Float): AndroidEffectChain? {
-      val dp: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      val usePcmCompat = Build.VERSION.SDK_INT < Build.VERSION_CODES.P
+      val dp: Any? = if (!usePcmCompat) {
         attempt("dynamics", sessionId) {
           createDynamicsApi28(sessionId, frameDurationMs)
         }
@@ -131,8 +147,8 @@ class AndroidEffectChain private constructor(
       // it would be a switch that does nothing, so it is not offered there.
       val rev = if (sessionId == GLOBAL_SESSION) null
       else attempt("reverb", sessionId) { PresetReverb(PRIORITY, sessionId) }
-      if (dp == null && virt == null && rev == null) return null
-      return AndroidEffectChain(sessionId, dp, virt, rev)
+      if (dp == null && !usePcmCompat && virt == null && rev == null) return null
+      return AndroidEffectChain(sessionId, dp, virt, rev, usePcmCompat)
     }
 
     @RequiresApi(Build.VERSION_CODES.P)

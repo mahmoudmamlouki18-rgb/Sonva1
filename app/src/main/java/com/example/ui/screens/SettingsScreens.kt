@@ -118,6 +118,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -361,6 +362,7 @@ fun SettingsScreen(
             Text(strings.appName, fontWeight = FontWeight.Bold)
             Text(
               text = String.format(
+                Locale.getDefault(),
                 strings.settingsAboutVersionFmt,
                 BuildConfig.VERSION_NAME,
                 BuildConfig.VERSION_CODE,
@@ -676,7 +678,7 @@ fun SettingsScreen(
               Column(modifier = Modifier.weight(1f)) {
                 Text(strings.settingsRescanLibrary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                 Text(
-                  text = String.format(strings.settingsLibraryCountsFmt, audioCount, videoCount),
+                  text = String.format(Locale.getDefault(), strings.settingsLibraryCountsFmt, audioCount, videoCount),
                   style = MaterialTheme.typography.bodySmall,
                   color = palette.textSecondary,
                 )
@@ -724,7 +726,7 @@ fun SettingsScreen(
                     onClick = { onSetMinAudioDurationSec(sec) },
                     label = {
                       Text(
-                        text = if (sec == 0) strings.settingsShortFilterOff else String.format(strings.settingsShortFilterSecFmt, sec),
+                        text = if (sec == 0) strings.settingsShortFilterOff else String.format(Locale.getDefault(), strings.settingsShortFilterSecFmt, sec),
                         style = MaterialTheme.typography.labelMedium,
                       )
                     },
@@ -754,7 +756,7 @@ fun SettingsScreen(
                   Formatter.formatShortFileSize(context, cacheStats.totalBytes)
                 }
                 Text(
-                  text = String.format(strings.settingsCacheSizeFmt, formattedSize),
+                  text = String.format(Locale.getDefault(), strings.settingsCacheSizeFmt, formattedSize),
                   style = MaterialTheme.typography.bodySmall,
                   color = palette.textSecondary,
                 )
@@ -1030,6 +1032,7 @@ fun SettingsScreen(
               icon = Icons.Rounded.Info,
               title = strings.aboutSonva,
               subtitle = String.format(
+                Locale.getDefault(),
                 strings.settingsAboutVersionFmt,
                 BuildConfig.VERSION_NAME,
                 BuildConfig.VERSION_CODE,

@@ -58,11 +58,11 @@ private data class TrackDisplayRequest(
 @OptIn(FlowPreview::class)
 class SonvaLibraryViewModel(application: Application) : AndroidViewModel(application) {
 
-  private val ctx = application.applicationContext
-  val prefs = UserPreferencesRepository.getInstance(ctx)
+  private val ctx: android.content.Context get() = getApplication<Application>()
+  val prefs = UserPreferencesRepository.getInstance(application.applicationContext)
 
   val videoController = VideoLibraryController(
-    context = ctx,
+    context = application.applicationContext,
     prefs = prefs,
     scope = viewModelScope,
     computeDispatcher = Dispatchers.Default,

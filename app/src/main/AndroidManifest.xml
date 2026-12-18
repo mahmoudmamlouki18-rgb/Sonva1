@@ -89,10 +89,10 @@
             </intent-filter>
         </service>
 
-        <!-- Foreground Video Playback Service (Media3 MediaSessionService) -->
+        <!-- Foreground Video Playback Service (internal-only Media3 MediaSessionService) -->
         <service
             android:name=".playback.VideoPlaybackService"
-            android:exported="true"
+            android:exported="false"
             android:foregroundServiceType="mediaPlayback"
             android:stopWithTask="false">
             <intent-filter>

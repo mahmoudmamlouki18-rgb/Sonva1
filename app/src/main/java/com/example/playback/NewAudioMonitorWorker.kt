@@ -1,6 +1,7 @@
 package com.example.playback
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -122,6 +123,7 @@ object EchoAdaptivePrefs {
       .apply()
   }
 
+  @SuppressLint("ApplySharedPref")
   internal fun resetForTesting(context: Context? = null) {
     cachedLearningEnabled = null
     context?.applicationContext

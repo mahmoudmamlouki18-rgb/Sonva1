@@ -417,6 +417,9 @@ data class SonvaStrings(
   val notifAudioChannelName: String get() = pro.notifAudioChannelName
   val notifAudioChannelDesc: String get() = pro.notifAudioChannelDesc
   val notifAudioStandbyStatus: String get() = pro.notifAudioStandbyStatus
+  val notifVideoChannelName: String get() = pro.notifVideoChannelName
+  val notifVideoChannelDesc: String get() = pro.notifVideoChannelDesc
+  val notifVideoStandbyStatus: String get() = pro.notifVideoStandbyStatus
   val notifPlaybackStatusPaused: String get() = pro.notifPlaybackStatusPaused
   val notifPlaybackStatusBuffering: String get() = pro.notifPlaybackStatusBuffering
   val notifActionPlay: String get() = pro.notifActionPlay
@@ -618,6 +621,9 @@ data class SonvaProStrings(
   val notifAudioChannelName: String,
   val notifAudioChannelDesc: String,
   val notifAudioStandbyStatus: String,
+  val notifVideoChannelName: String,
+  val notifVideoChannelDesc: String,
+  val notifVideoStandbyStatus: String,
   val notifPlaybackStatusPaused: String,
   val notifPlaybackStatusBuffering: String,
   val notifActionPlay: String,
@@ -700,7 +706,7 @@ val ArabicSonvaStrings = SonvaStrings(
   equalizer = "المعادل",
   eqEffects = "تأثيرات الصوت",
   eqPreset = "النمط",
-  eqCustom = "Custom",
+  eqCustom = "مخصص",
   eqReset = "إعادة ضبط",
   masterVolume = "مستوى الصوت الرئيسي",
   bassBoost = "الجهير",
@@ -752,7 +758,7 @@ val ArabicSonvaStrings = SonvaStrings(
   sizeLabel = "الحجم",
   reorderMode = "إعادة الترتيب",
   done = "تم",
-  yourPersonalPlayer = "Your personal media player",
+  yourPersonalPlayer = "مشغّلك الشخصي للوسائط",
   playNow = "تشغيل الآن",
   playNext = "تشغيل بعد الحالي",
   artistRoleLabel = "فنان",
@@ -765,7 +771,7 @@ val ArabicSonvaStrings = SonvaStrings(
   favPlaylistSubtitle = "الأغاني التي قمت بتفضيلها",
   smartPlaylistSubtitle = "الأحدث تشغيلاً ثم الأكثر تشغيلاً",
   queueSheetTitle = "قائمة التشغيل",
-  proEqualizerSubtitle = "Professional Equalizer",
+  proEqualizerSubtitle = "معادل صوت احترافي",
   freqBandsTitle = "نطاقات التردد",
   saveCustomEq = "حفظ التخصيص الحالي",
   eqSavedCustomMsg = "تم حفظ التخصيص بنجاح",
@@ -779,8 +785,8 @@ val ArabicSonvaStrings = SonvaStrings(
   backgroundRowTitle = "الخلفية",
   backgroundRowSubtitle = "تخصيص المظهر",
   themeColorfulShort = "ملوّن",
-  splashTagline = "Where Sound Meets Vision",
-  splashPreparing = "Preparing your experience...",
+  splashTagline = "حيث يلتقي الصوت بالصورة",
+  splashPreparing = "جارٍ تجهيز تجربتك...",
   welcomeHeroHeadline = "مرحباً بك في",
   welcomeSetupLead = "لنقُم بإعداد تطبيقك لأول مرة",
   welcomeSetupSub = "ستحتاج هذه الخطوات لبضع دقائق فقط لنجهز كل شيء لتجربة مثالية ✨",
@@ -1052,6 +1058,9 @@ val ArabicSonvaStrings = SonvaStrings(
     notifAudioChannelName = "تشغيل الصوتيات",
     notifAudioChannelDesc = "عناصر تحكم تشغيل الصوتيات في الخلفية لـ سونفا",
     notifAudioStandbyStatus = "جاهز لتشغيل الصوتيات",
+    notifVideoChannelName = "تشغيل الفيديو",
+    notifVideoChannelDesc = "عناصر تحكم تشغيل الفيديو في الخلفية لـ سونفا",
+    notifVideoStandbyStatus = "جاهز لتشغيل الفيديو",
     notifPlaybackStatusPaused = "متوقف مؤقتاً",
     notifPlaybackStatusBuffering = "جاري التحميل...",
     notifActionPlay = "تشغيل",
@@ -1487,6 +1496,9 @@ val EnglishSonvaStrings = SonvaStrings(
     notifAudioChannelName = "Audio Playback",
     notifAudioChannelDesc = "Controls for Sonva background audio playback",
     notifAudioStandbyStatus = "Ready for audio playback",
+    notifVideoChannelName = "Video Playback",
+    notifVideoChannelDesc = "Controls for Sonva background video playback",
+    notifVideoStandbyStatus = "Ready for video playback",
     notifPlaybackStatusPaused = "Paused",
     notifPlaybackStatusBuffering = "Buffering...",
     notifActionPlay = "Play",
@@ -1923,6 +1935,9 @@ val FrenchSonvaStrings = SonvaStrings(
     notifAudioChannelName = "Lecture audio",
     notifAudioChannelDesc = "Contrôles de lecture audio en arrière-plan pour Sonva",
     notifAudioStandbyStatus = "Prêt pour la lecture audio",
+    notifVideoChannelName = "Lecture vidéo",
+    notifVideoChannelDesc = "Contrôles de lecture vidéo en arrière-plan pour Sonva",
+    notifVideoStandbyStatus = "Prêt pour la lecture vidéo",
     notifPlaybackStatusPaused = "En pause",
     notifPlaybackStatusBuffering = "Chargement...",
     notifActionPlay = "Lire",

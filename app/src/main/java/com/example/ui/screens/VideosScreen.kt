@@ -77,6 +77,7 @@ import com.example.ui.theme.LocalSonvaGlass
 import com.example.ui.viewmodel.VideoOrderCommitResult
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun VideosScreen(
@@ -317,9 +318,9 @@ fun VideoLibraryCollectionContent(
                       )
                       Text(
                         text = if (rec.isRewatchPattern) {
-                          String.format(strings.auraVideoRewatchReason, rec.evidenceCount, rec.confidencePercent)
+                          String.format(Locale.getDefault(), strings.auraVideoRewatchReason, rec.evidenceCount, rec.confidencePercent)
                         } else {
-                          String.format(strings.auraVideoResumeReason, rec.evidenceCount)
+                          String.format(Locale.getDefault(), strings.auraVideoResumeReason, rec.evidenceCount)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = glass.textSecondary,

@@ -70,7 +70,7 @@ class SonvaAuraViewModel internal constructor(
     pegelRepo = MediaEngineHolder.ensurePegelRepository(application.applicationContext),
   )
 
-  private val ctx = application.applicationContext
+  private val ctx: android.content.Context get() = getApplication<Application>()
 
   private val _libraryTracks = MutableStateFlow<List<AudioTrack>>(emptyList())
   private val _domainContext = MutableStateFlow(AuraDomainContext())

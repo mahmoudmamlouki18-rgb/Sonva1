@@ -1,5 +1,6 @@
 package com.example.playback
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -29,6 +30,7 @@ data class LocalizedNotificationContent(
 object EchoNotificationLocalizer {
 
   const val AUDIO_PLAYBACK_CHANNEL_ID = PlaybackService.CHANNEL_ID
+  const val VIDEO_PLAYBACK_CHANNEL_ID = VideoPlaybackService.CHANNEL_ID
   const val ECHO_SILENT_CHANNEL_ID = "sonva_new_audio_silent"
 
   private const val LANG_CACHE_PREFS = "sonva_notif_lang_cache_v1"
@@ -64,6 +66,7 @@ object EchoNotificationLocalizer {
     return resolved
   }
 
+  @SuppressLint("ApplySharedPref")
   internal fun resetForTesting(context: Context? = null) {
     cachedLanguage = null
     context?.applicationContext
@@ -88,6 +91,10 @@ object EchoNotificationLocalizer {
   fun audioChannelName(language: AppLanguage): String = stringsFor(language).notifAudioChannelName
 
   fun audioChannelDescription(language: AppLanguage): String = stringsFor(language).notifAudioChannelDesc
+
+  fun videoChannelName(language: AppLanguage): String = stringsFor(language).notifVideoChannelName
+
+  fun videoChannelDescription(language: AppLanguage): String = stringsFor(language).notifVideoChannelDesc
 
   fun echoChannelName(soundEnabled: Boolean, toneKey: String, language: AppLanguage): String {
     val strings = stringsFor(language)
@@ -124,6 +131,28 @@ object EchoNotificationLocalizer {
       }
     }
     return AUDIO_PLAYBACK_CHANNEL_ID
+  }
+
+  /**
+   * Ensures the MediaSession video playback channel exists and updates its localized name and
+   * description in place without deleting the channel or resetting user importance/preferences.
+   */
+  fun ensureVideoPlaybackChannel(context: Context, language: AppLanguage): String {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+      if (mgr != null) {
+        createOrUpdateChannelInPlace(
+          mgr = mgr,
+          channelId = VIDEO_PLAYBACK_CHANNEL_ID,
+          name = videoChannelName(language),
+          descriptionText = videoChannelDescription(language),
+          defaultImportance = NotificationManager.IMPORTANCE_LOW,
+        ) {
+          setShowBadge(false)
+        }
+      }
+    }
+    return VIDEO_PLAYBACK_CHANNEL_ID
   }
 
   /**
@@ -175,6 +204,9 @@ object EchoNotificationLocalizer {
 
     if (mgr.getNotificationChannel(AUDIO_PLAYBACK_CHANNEL_ID) != null) {
       ensureAudioPlaybackChannel(context, language)
+    }
+    if (mgr.getNotificationChannel(VIDEO_PLAYBACK_CHANNEL_ID) != null) {
+      ensureVideoPlaybackChannel(context, language)
     }
     if (mgr.getNotificationChannel(ECHO_SILENT_CHANNEL_ID) != null) {
       ensureEchoAlertChannel(
@@ -300,6 +332,8 @@ object EchoNotificationLocalizer {
   fun standbyTitle(language: AppLanguage): String = stringsFor(language).appName
 
   fun standbyStatus(language: AppLanguage): String = stringsFor(language).notifAudioStandbyStatus
+
+  fun videoStandbyStatus(language: AppLanguage): String = stringsFor(language).notifVideoStandbyStatus
 
   fun playbackStatus(
     isPlaying: Boolean,
