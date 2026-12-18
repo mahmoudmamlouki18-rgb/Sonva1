@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -107,6 +108,56 @@ class SettingsProAndBackupRobolectricTest {
       assertTrue(clicked.contains(expected))
     }
     assertEquals(8, clicked.size)
+  }
+
+  @Test
+  fun `glass app bar respects RTL in Arabic and LTR in English and French across settings`() {
+    var language by mutableStateOf(AppLanguage.AR)
+    var accentArgb by mutableStateOf(0xFF30E3C5L) // Teal non-orange accent
+
+    composeRule.setContent {
+      SonvaTheme(
+        themeMode = SonvaThemeMode.DARK,
+        accentColorArgb = accentArgb,
+        language = language,
+      ) {
+        SettingsScreen(
+          language = language,
+          themeMode = SonvaThemeMode.DARK,
+          audioCount = 12,
+          videoCount = 3,
+          onOpenAppearance = {},
+          onOpenLibraryStorage = {},
+          onOpenEqualizer = {},
+          onOpenPlaybackVideo = {},
+          onOpenAura = {},
+          onOpenNotificationSettings = {},
+          onOpenPrivacySecurity = {},
+          onOpenBackupAbout = {},
+          onBack = {},
+        )
+      }
+    }
+
+    composeRule.waitForIdle()
+    val rtlBounds = composeRule.onNodeWithTag("appbar_back_button").getBoundsInRoot()
+    val rtlHubBounds = composeRule.onNodeWithTag("settings_hub_card").getBoundsInRoot()
+    // In Arabic RTL, the back button sits on the trailing/right side of the screen center
+    assertTrue("Expected RTL back button on right side, bounds=$rtlBounds, hub=$rtlHubBounds",
+      rtlBounds.left > rtlHubBounds.left + (rtlHubBounds.right - rtlHubBounds.left) / 2f)
+
+    language = AppLanguage.EN
+    accentArgb = 0xFF8B5CF6L // Violet non-orange accent
+    composeRule.waitForIdle()
+    val ltrBounds = composeRule.onNodeWithTag("appbar_back_button").getBoundsInRoot()
+    assertTrue("Expected EN LTR back button on left side, bounds=$ltrBounds, hub=$rtlHubBounds",
+      ltrBounds.right < rtlHubBounds.left + (rtlHubBounds.right - rtlHubBounds.left) / 2f)
+
+    language = AppLanguage.FR
+    composeRule.waitForIdle()
+    val frBounds = composeRule.onNodeWithTag("appbar_back_button").getBoundsInRoot()
+    assertTrue("Expected FR LTR back button on left side, bounds=$frBounds, hub=$rtlHubBounds",
+      frBounds.right < rtlHubBounds.left + (rtlHubBounds.right - rtlHubBounds.left) / 2f)
   }
 
   @Test

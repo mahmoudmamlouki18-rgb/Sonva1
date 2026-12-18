@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,10 +34,10 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.data.model.AppLanguage
@@ -64,6 +67,9 @@ import com.example.data.model.SonvaThemeMode
 import com.example.security.HiddenVaultCrypto
 import com.example.ui.components.GlassAppBar
 import com.example.ui.components.GlassCard
+import com.example.ui.components.SonvaOuterGlassFrame
+import com.example.ui.components.rememberSonvaBevelGlassStyle
+import com.example.ui.components.sonvaActionPillFill
 import com.example.ui.i18n.LocalSonvaStrings
 import com.example.ui.theme.LocalSonvaGlass
 import kotlinx.coroutines.launch
@@ -104,147 +110,185 @@ fun SettingsScreen(
   ) {
     GlassAppBar(
       title = strings.settings,
+      subtitle = strings.yourPersonalPlayer,
       showBack = true,
       onBackClick = onBack,
     )
 
-    Column(
+    SonvaOuterGlassFrame(
       modifier = Modifier
         .weight(1f)
         .fillMaxWidth()
         .widthIn(max = 640.dp)
         .align(Alignment.CenterHorizontally)
-        .padding(horizontal = 14.dp)
-        .verticalScroll(rememberScrollState()),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
+        .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp)
+        .testTag("settings_hub_card"),
     ) {
-      Spacer(Modifier.height(2.dp))
-
-      GlassCard(
-        fillColor = palette.cardFill,
-        borderColor = palette.border,
-        shape = RoundedCornerShape(24.dp),
+      Column(
         modifier = Modifier
-          .fillMaxWidth()
-          .testTag("settings_hub_card"),
+          .fillMaxSize()
+          .verticalScroll(rememberScrollState())
+          .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Column(
-          modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-          verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-          // 1. Appearance & Language
-          SettingsHubEntryRow(
-            icon = Icons.Rounded.Palette,
-            title = strings.pro.settingsEntryAppearanceTitle,
-            subtitle = "$themeLabel • ${language.displayLabel}",
-            palette = palette,
-            accent = accent,
-            testTag = "settings_entry_appearance",
-            onClick = onOpenAppearance,
-          )
-          HorizontalDivider(color = palette.border.copy(alpha = 0.5f))
+        // 1. Appearance & Language
+        SettingsHubEntryCard(
+          icon = Icons.Rounded.Palette,
+          title = strings.pro.settingsEntryAppearanceTitle,
+          subtitle = "$themeLabel • ${language.displayLabel}",
+          palette = palette,
+          accent = accent,
+          testTag = "settings_entry_appearance",
+          onClick = onOpenAppearance,
+        )
 
-          // 2. Library & Storage
-          SettingsHubEntryRow(
-            icon = Icons.Rounded.LibraryMusic,
-            title = strings.pro.settingsEntryLibraryTitle,
-            subtitle = String.format(Locale.getDefault(), strings.pro.settingsLibraryCountsFmt, audioCount, videoCount),
-            palette = palette,
-            accent = accent,
-            testTag = "settings_entry_library",
-            onClick = onOpenLibraryStorage,
-          )
-          HorizontalDivider(color = palette.border.copy(alpha = 0.5f))
+        // 2. Library & Storage
+        SettingsHubEntryCard(
+          icon = Icons.Rounded.LibraryMusic,
+          title = strings.pro.settingsEntryLibraryTitle,
+          subtitle = String.format(Locale.getDefault(), strings.pro.settingsLibraryCountsFmt, audioCount, videoCount),
+          palette = palette,
+          accent = accent,
+          testTag = "settings_entry_library",
+          onClick = onOpenLibraryStorage,
+        )
 
-          // 3. Audio & Sound Effects -> EqualizerRoute (SonvaAudioScreen)
-          SettingsHubEntryRow(
-            icon = Icons.Rounded.GraphicEq,
-            title = strings.pro.settingsEntryAudioTitle,
-            subtitle = strings.pro.settingsEqShortcutSubtitle,
-            palette = palette,
-            accent = accent,
-            testTag = "settings_entry_audio",
-            onClick = onOpenEqualizer,
-          )
-          HorizontalDivider(color = palette.border.copy(alpha = 0.5f))
+        // 3. Audio & Sound Effects -> EqualizerRoute (SonvaAudioScreen)
+        SettingsHubEntryCard(
+          icon = Icons.Rounded.GraphicEq,
+          title = strings.pro.settingsEntryAudioTitle,
+          subtitle = strings.pro.settingsEqShortcutSubtitle,
+          palette = palette,
+          accent = accent,
+          testTag = "settings_entry_audio",
+          onClick = onOpenEqualizer,
+        )
 
-          // 4. Playback & Video
-          SettingsHubEntryRow(
-            icon = Icons.Rounded.PlayCircleOutline,
-            title = strings.pro.settingsEntryPlaybackTitle,
-            subtitle = strings.pro.settingsEntryPlaybackSubtitle,
-            palette = palette,
-            accent = accent,
-            testTag = "settings_entry_playback",
-            onClick = onOpenPlaybackVideo,
-          )
-          HorizontalDivider(color = palette.border.copy(alpha = 0.5f))
+        // 4. Playback & Video
+        SettingsHubEntryCard(
+          icon = Icons.Rounded.PlayCircleOutline,
+          title = strings.pro.settingsEntryPlaybackTitle,
+          subtitle = strings.pro.settingsEntryPlaybackSubtitle,
+          palette = palette,
+          accent = accent,
+          testTag = "settings_entry_playback",
+          onClick = onOpenPlaybackVideo,
+        )
 
-          // 5. Aura & Personalization -> AuraRoute (AuraProfileScreen)
-          SettingsHubEntryRow(
-            icon = Icons.Rounded.AutoAwesome,
-            title = strings.pro.settingsEntryAuraTitle,
-            subtitle = strings.pro.settingsEntryAuraSubtitle,
-            palette = palette,
-            accent = accent,
-            testTag = "settings_entry_aura",
-            onClick = onOpenAura,
-          )
-          HorizontalDivider(color = palette.border.copy(alpha = 0.5f))
+        // 5. Aura & Personalization -> AuraRoute (AuraProfileScreen)
+        SettingsHubEntryCard(
+          icon = Icons.Rounded.AutoAwesome,
+          title = strings.pro.settingsEntryAuraTitle,
+          subtitle = strings.pro.settingsEntryAuraSubtitle,
+          palette = palette,
+          accent = accent,
+          testTag = "settings_entry_aura",
+          onClick = onOpenAura,
+        )
 
-          // 6. Notifications -> NotificationsSettingsRoute (NotificationsSettingsScreen)
-          SettingsHubEntryRow(
-            icon = Icons.Rounded.Notifications,
-            title = strings.notificationsTitle,
-            subtitle = strings.pro.settingsEntryNotificationsSubtitle,
-            palette = palette,
-            accent = accent,
-            testTag = "settings_entry_notifications",
-            onClick = onOpenNotificationSettings,
-          )
-          HorizontalDivider(color = palette.border.copy(alpha = 0.5f))
+        // 6. Notifications -> NotificationsSettingsRoute (NotificationsSettingsScreen)
+        SettingsHubEntryCard(
+          icon = Icons.Rounded.Notifications,
+          title = strings.notificationsTitle,
+          subtitle = strings.pro.settingsEntryNotificationsSubtitle,
+          palette = palette,
+          accent = accent,
+          testTag = "settings_entry_notifications",
+          onClick = onOpenNotificationSettings,
+        )
 
-          // 7. Privacy & Security
-          SettingsHubEntryRow(
-            icon = Icons.Rounded.Lock,
-            title = strings.pro.settingsEntryPrivacyTitle,
-            subtitle = if (vaultLockState.isPinConfigured) {
-              strings.pro.settingsVaultStatusConfigured
-            } else {
-              strings.pro.settingsVaultStatusUnset
-            },
-            palette = palette,
-            accent = accent,
-            testTag = "settings_entry_privacy",
-            onClick = onOpenPrivacySecurity,
-          )
-          HorizontalDivider(color = palette.border.copy(alpha = 0.5f))
+        // 7. Privacy & Security
+        SettingsHubEntryCard(
+          icon = Icons.Rounded.Lock,
+          title = strings.pro.settingsEntryPrivacyTitle,
+          subtitle = if (vaultLockState.isPinConfigured) {
+            strings.pro.settingsVaultStatusConfigured
+          } else {
+            strings.pro.settingsVaultStatusUnset
+          },
+          palette = palette,
+          accent = accent,
+          testTag = "settings_entry_privacy",
+          onClick = onOpenPrivacySecurity,
+        )
 
-          // 8. Backup & About
-          SettingsHubEntryRow(
-            icon = Icons.Rounded.Backup,
-            title = strings.pro.settingsEntryBackupAboutTitle,
-            subtitle = String.format(
-              Locale.getDefault(),
-              strings.pro.settingsAboutVersionFmt,
-              BuildConfig.VERSION_NAME,
-              BuildConfig.VERSION_CODE,
-            ),
-            palette = palette,
-            accent = accent,
-            testTag = "settings_entry_backup_about",
-            onClick = onOpenBackupAbout,
-          )
-        }
+        // 8. Backup & About
+        SettingsHubEntryCard(
+          icon = Icons.Rounded.Backup,
+          title = strings.pro.settingsEntryBackupAboutTitle,
+          subtitle = String.format(
+            Locale.getDefault(),
+            strings.pro.settingsAboutVersionFmt,
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE,
+          ),
+          palette = palette,
+          accent = accent,
+          testTag = "settings_entry_backup_about",
+          onClick = onOpenBackupAbout,
+        )
       }
-
-      Spacer(Modifier.height(16.dp))
     }
   }
 }
 
 @Composable
-private fun SettingsHubEntryRow(
+internal fun SonvaSettingsIconBadge(
+  icon: ImageVector,
+  accent: Color,
+  modifier: Modifier = Modifier,
+  boxSize: Dp = 44.dp,
+  iconSize: Dp = 20.dp,
+  cornerRadius: Dp = 14.dp,
+) {
+  val glass = LocalSonvaGlass.current
+  val bevelStyle = rememberSonvaBevelGlassStyle(glass)
+  val badgeFill = sonvaActionPillFill(glass)
+  Box(
+    modifier = modifier
+      .size(boxSize)
+      .clip(RoundedCornerShape(cornerRadius))
+      .background(badgeFill)
+      .background(bevelStyle.bevelBrush)
+      .border(1.dp, glass.cardBorder, RoundedCornerShape(cornerRadius)),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+      imageVector = icon,
+      contentDescription = null,
+      tint = accent,
+      modifier = Modifier.size(iconSize),
+    )
+  }
+}
+
+@Composable
+internal fun SonvaTrailingChevronBadge(
+  palette: SettingsChromePalette,
+  modifier: Modifier = Modifier,
+) {
+  val glass = LocalSonvaGlass.current
+  val pillFill = sonvaActionPillFill(glass)
+  Surface(
+    shape = RoundedCornerShape(10.dp),
+    color = pillFill,
+    border = BorderStroke(1.dp, glass.cardBorder.copy(alpha = 0.72f)),
+    tonalElevation = 0.dp,
+    modifier = modifier.size(30.dp),
+  ) {
+    Box(contentAlignment = Alignment.Center) {
+      Icon(
+        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+        contentDescription = null,
+        tint = palette.textSecondary,
+        modifier = Modifier.size(18.dp),
+      )
+    }
+  }
+}
+
+@Composable
+private fun SettingsHubEntryCard(
   icon: ImageVector,
   title: String,
   subtitle: String,
@@ -253,53 +297,50 @@ private fun SettingsHubEntryRow(
   testTag: String,
   onClick: () -> Unit,
 ) {
-  Row(
+  GlassCard(
+    fillColor = palette.cardFill,
+    borderColor = palette.border,
+    shape = RoundedCornerShape(18.dp),
+    onClick = onClick,
     modifier = Modifier
       .fillMaxWidth()
-      .heightIn(min = 56.dp)
-      .clip(RoundedCornerShape(16.dp))
-      .clickable(onClick = onClick)
-      .padding(horizontal = 8.dp, vertical = 10.dp)
+      .heightIn(min = 68.dp)
       .testTag(testTag),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Box(
+    Row(
       modifier = Modifier
-        .size(40.dp)
-        .clip(RoundedCornerShape(12.dp))
-        .background(accent.copy(alpha = 0.14f)),
-      contentAlignment = Alignment.Center,
+        .fillMaxWidth()
+        .padding(horizontal = 12.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = accent,
-        modifier = Modifier.size(22.dp),
+      SonvaSettingsIconBadge(
+        icon = icon,
+        accent = accent,
+        boxSize = 46.dp,
+        iconSize = 21.dp,
+        cornerRadius = 14.dp,
       )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.SemiBold,
+          color = palette.textPrimary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+          text = subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          color = palette.textSecondary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+      SonvaTrailingChevronBadge(palette = palette)
     }
-    Column(modifier = Modifier.weight(1f)) {
-      Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = palette.textPrimary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-      Text(
-        text = subtitle,
-        style = MaterialTheme.typography.bodySmall,
-        color = palette.textSecondary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
-    Icon(
-      imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-      contentDescription = null,
-      tint = palette.textSecondary,
-    )
   }
 }
 
@@ -325,6 +366,8 @@ internal fun SettingsSwitchRow(
   testTag: String,
   onCheckedChange: (Boolean) -> Unit,
 ) {
+  val glass = LocalSonvaGlass.current
+  val uncheckedTrack = sonvaActionPillFill(glass)
   Row(
     modifier = Modifier
       .fillMaxWidth()
@@ -333,9 +376,16 @@ internal fun SettingsSwitchRow(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+    SonvaSettingsIconBadge(
+      icon = icon,
+      accent = accent,
+      boxSize = 40.dp,
+      iconSize = 20.dp,
+      cornerRadius = 12.dp,
+    )
     Column(modifier = Modifier.weight(1f)) {
       Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+      Spacer(Modifier.height(2.dp))
       Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
     }
     Switch(
@@ -344,6 +394,10 @@ internal fun SettingsSwitchRow(
       colors = SwitchDefaults.colors(
         checkedThumbColor = palette.accentOnPrimary,
         checkedTrackColor = accent,
+        checkedBorderColor = accent,
+        uncheckedThumbColor = palette.textSecondary,
+        uncheckedTrackColor = uncheckedTrack,
+        uncheckedBorderColor = glass.cardBorder,
       ),
       modifier = Modifier.testTag(testTag),
     )
@@ -367,16 +421,24 @@ internal fun SettingsRowItem(
       .heightIn(min = 48.dp)
       .clip(RoundedCornerShape(14.dp))
       .clickable(enabled = !isBusy, onClick = onClick)
-      .padding(vertical = 8.dp, horizontal = 4.dp)
+      .padding(vertical = 6.dp, horizontal = 2.dp)
       .testTag(testTag),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(22.dp))
+    SonvaSettingsIconBadge(
+      icon = icon,
+      accent = accent,
+      boxSize = 40.dp,
+      iconSize = 20.dp,
+      cornerRadius = 12.dp,
+    )
     Spacer(Modifier.width(12.dp))
     Column(modifier = Modifier.weight(1f)) {
       Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+      Spacer(Modifier.height(2.dp))
       Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
     }
+    Spacer(Modifier.width(8.dp))
     if (isBusy) {
       CircularProgressIndicator(
         color = accent,
@@ -384,11 +446,7 @@ internal fun SettingsRowItem(
         modifier = Modifier.size(18.dp),
       )
     } else {
-      Icon(
-        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-        contentDescription = null,
-        tint = palette.textSecondary,
-      )
+      SonvaTrailingChevronBadge(palette = palette)
     }
   }
 }

@@ -746,6 +746,27 @@ fun SonvaBrandHeader(
 }
 
 @Composable
+fun SonvaOuterGlassFrame(
+  modifier: Modifier = Modifier,
+  shape: Shape = RoundedCornerShape(28.dp),
+  content: @Composable () -> Unit,
+) {
+  val glass = LocalSonvaGlass.current
+  Surface(
+    shape = shape,
+    color = when (glass.themeMode) {
+      SonvaThemeMode.LIGHT -> Color(0xFFF1F3F7)
+      SonvaThemeMode.DARK -> Color(0xFF040405)
+      SonvaThemeMode.COLORFUL -> Color(0xFF0A0F1A).copy(alpha = 0.48f)
+    },
+    border = BorderStroke(1.dp, glass.cardBorder),
+    tonalElevation = 0.dp,
+    modifier = modifier,
+    content = content,
+  )
+}
+
+@Composable
 fun GlassAppBar(
   title: String,
   modifier: Modifier = Modifier,
@@ -755,59 +776,63 @@ fun GlassAppBar(
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   val glass = LocalSonvaGlass.current
-  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-    Row(
-      modifier = modifier
-        .fillMaxWidth()
-        .statusBarsPadding()
-        .padding(horizontal = 12.dp, vertical = 10.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      if (showBack) {
-        IconButton(
-          onClick = onBackClick,
-          modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(glass.pillFill)
-            .border(1.dp, glass.cardBorder, RoundedCornerShape(14.dp))
-            .testTag("appbar_back_button"),
-        ) {
+  val accent = MaterialTheme.colorScheme.primary
+  Row(
+    modifier = modifier
+      .fillMaxWidth()
+      .statusBarsPadding()
+      .padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (showBack) {
+      Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = glass.cardFill,
+        border = BorderStroke(1.dp, glass.cardBorder),
+        tonalElevation = 0.dp,
+        onClick = onBackClick,
+        modifier = Modifier
+          .size(48.dp)
+          .testTag("appbar_back_button"),
+      ) {
+        Box(contentAlignment = Alignment.Center) {
           Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
             contentDescription = stringResource(R.string.cd_back),
             tint = glass.textPrimary,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(26.dp),
           )
         }
-        Spacer(Modifier.width(12.dp))
       }
+      Spacer(Modifier.width(12.dp))
+    }
 
-      Column(modifier = Modifier.weight(1f)) {
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = glass.textPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      if (!subtitle.isNullOrBlank()) {
+        Spacer(Modifier.height(2.dp))
         Text(
-          text = title,
-          style = MaterialTheme.typography.titleLarge,
-          color = glass.textPrimary,
+          text = subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          color = accent,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        if (!subtitle.isNullOrBlank()) {
-          Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = glass.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
       }
-
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = actions,
-      )
     }
+
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      content = actions,
+    )
   }
 }
 

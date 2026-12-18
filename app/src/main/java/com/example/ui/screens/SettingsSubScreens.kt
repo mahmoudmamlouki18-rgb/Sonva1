@@ -111,28 +111,28 @@ internal fun resolveSettingsChromePalette(
   val onAccent = if (accent.luminance() > 0.52f) Color(0xFF0F172A) else Color.White
   return when (glass.themeMode) {
     SonvaThemeMode.LIGHT -> SettingsChromePalette(
-      cardFill = Color(0xFFFFFFFF).copy(alpha = 0.88f),
-      innerPillFill = Color(0xFFF1F5F9),
-      border = Color(0xFF0F172A).copy(alpha = 0.12f),
-      textPrimary = Color(0xFF0F172A),
-      textSecondary = Color(0xFF475569),
+      cardFill = glass.cardFill,
+      innerPillFill = Color(0xFFF1F3F7),
+      border = glass.cardBorder,
+      textPrimary = glass.textPrimary,
+      textSecondary = glass.textSecondary,
       accentOnPrimary = onAccent,
       dialogSurface = Color(0xFFF8FAFC),
       secondaryButtonFill = Color(0xFFE2E8F0),
     )
     SonvaThemeMode.DARK -> SettingsChromePalette(
-      cardFill = Color(0xFF0D0E13).copy(alpha = 0.94f),
-      innerPillFill = Color(0xFF151821),
-      border = Color.White.copy(alpha = 0.12f),
-      textPrimary = Color(0xFFF6F8FC),
-      textSecondary = Color(0xFFA6B2C7),
+      cardFill = glass.cardFill,
+      innerPillFill = Color(0xFF121215),
+      border = glass.cardBorder,
+      textPrimary = glass.textPrimary,
+      textSecondary = glass.textSecondary,
       accentOnPrimary = onAccent,
-      dialogSurface = Color(0xFF12141C),
-      secondaryButtonFill = Color(0xFF202430),
+      dialogSurface = Color(0xFF0E0F13),
+      secondaryButtonFill = Color(0xFF18191E),
     )
     SonvaThemeMode.COLORFUL -> SettingsChromePalette(
       cardFill = glass.cardFill,
-      innerPillFill = glass.pillFill,
+      innerPillFill = Color(0xFF1F2238).copy(alpha = 0.86f),
       border = glass.cardBorder,
       textPrimary = glass.textPrimary,
       textSecondary = glass.textSecondary,
