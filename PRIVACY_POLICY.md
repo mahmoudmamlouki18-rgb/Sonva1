@@ -2,7 +2,7 @@
 
 **Effective Date:** [INSERT EFFECTIVE DATE BEFORE PUBLICATION]  
 **App Name:** SONVA  
-**Package ID:** `com.example.native_media_app` [UPDATE BEFORE GOOGLE PLAY PUBLICATION IF APPLICATION ID CHANGES]  
+**Package ID:** `com.sonva.player`  
 **Hosted Privacy Policy URL:** [INSERT HOSTED PRIVACY POLICY URL BEFORE GOOGLE PLAY SUBMISSION]  
 **Contact:** [INSERT DEVELOPER OR PUBLISHER CONTACT EMAIL]
 

@@ -15,7 +15,7 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.example.native_media_app"
+    applicationId = "com.sonva.player"
     minSdk = 24
     targetSdk = 36
     versionCode = 1

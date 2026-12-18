@@ -487,4 +487,14 @@ class BatchCReleaseReadinessTest {
       assertFalse(vaultBlockedParams.isAutoEnterEnabled)
     }
   }
+
+  @Test
+  fun `applicationId is com sonva player with dynamic FileProvider authority`() {
+    assertEquals("com.sonva.player", BuildConfig.APPLICATION_ID)
+    assertEquals("com.sonva.player", app.packageName)
+    val provider = app.packageManager.resolveContentProvider("com.sonva.player.fileprovider", 0)
+    assertNotNull("FileProvider must bind to com.sonva.player.fileprovider", provider)
+    assertEquals("androidx.core.content.FileProvider", provider?.name)
+    assertFalse(provider!!.exported)
+  }
 }
